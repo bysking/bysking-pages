@@ -10,6 +10,8 @@ const YEAR = new Date().getFullYear()
 export default function App() {
   return (
     <div className="app">
+      {/* 覆盖层特效：独立于 React 树挂到 body 上，pointer-events:none 不挡交互 */}
+
       <header className="site-header">
         <Link to="/" className="brand">
           bysking

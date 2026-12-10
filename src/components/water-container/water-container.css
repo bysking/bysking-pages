@@ -1,0 +1,115 @@
+/**
+ * 水面容器的样式。
+ *
+ * 两种模式共用一套结构，只靠根节点上的 `data-mode` 切换关键差异，
+ * 避免出现两份几乎一样的 CSS 要同步维护。
+ *
+ * 可以在使用处覆盖的自定义属性（给不同卡片刻不同的水色）：
+ *   --wc-floor       水底中心色
+ *   --wc-floor-edge  水底边缘色
+ *   --wc-tint        水体染色（任意 rgb/hex 都能被解析）
+ *   --wc-overlay     fallback 叠光层的混合模式（默认 screen）
+ */
+.water-container {
+  --wc-floor: #123a34;
+  --wc-floor-edge: #06110f;
+  --wc-tint: rgb(40 107 102);
+  --wc-overlay: screen;
+  position: relative;
+  overflow: hidden;
+  /* 自成一个层叠上下文：fallback 的 screen 混合只作用于容器内部，不会把页面其他部分算进来 */
+  isolation: isolate;
+}
+
+/* 两块 canvas 都盖满容器。pointer-events:none 是关键 —— 水面不该抢走内容的交互 */
+.water-container__scene,
+.water-container__water {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.water-container__water {
+  z-index: 2;
+}
+
+/* 内容永远要能点：两块 canvas 都是 pointer-events:none，但这条会被继承到子节点，得显式打开 */
+.water-container__slot,
+.water-container__content {
+  pointer-events: auto;
+}
+
+/**
+ * slot 是内容在 React 树里的「原位」。
+ *
+ * live 模式下内容会被引擎搬进 canvas（见 html-in-canvas.ts），slot 因此空置；
+ * 卸载/降级时引擎会把内容搬回这里。slot 本身要铺满容器，这样搬回来后内容的位置、
+ * 尺寸和搬走之前完全一样，不会闪一下。
+ */
+.water-container__slot {
+  position: absolute;
+  inset: 0;
+}
+
+/**
+ * live 模式（HTML-in-Canvas）
+ *
+ * 内容元素是 canvas 的 drawable 子元素：它参与布局和命中测试，但**不会自己绘制**
+ * （像素由 drawElementImage 画进 canvas）。所以这里绝不能写 opacity/visibility/
+ * display 去隐藏它 —— 那会让被画出来的像素也是透明的（等于什么都看不到）。
+ * 它"看不见"是因为 canvas 不绘制子元素，而不是因为我们藏了它。
+ *
+ * 尺寸取满容器：这样它在文档流里的盒子和它被画到的位置完全重合，
+ * 命中测试和绘制位置天然一致，不需要任何 transform 修正。
+ */
+.water-container[data-mode='live'] {
+  /* 划水面就是划水花，别让触摸变成滚动页面 */
+  touch-action: none;
+  /* 第一帧（水底贴图还没上传、shader 还没出画）不该闪白：这个底色只是兜底，
+     引擎一开画就会被不透明的水面整块盖住 */
+  background: radial-gradient(120% 100% at 50% 0%, var(--wc-floor), var(--wc-floor-edge));
+}
+
+.water-container[data-mode='live'] .water-container__scene {
+  z-index: 1;
+}
+
+.water-container[data-mode='live'] .water-container__content {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* live 模式下水面是整块不透明画面（已经合成好了），不能再叠混合，否则会自己乘自己 */
+.water-container[data-mode='live'] .water-container__water {
+  mix-blend-mode: normal;
+}
+
+/**
+ * fallback 模式：内容正常渲染，水面画布用 screen 混合只加光。
+ * 黑像素在 screen 下等价于透明，所以「没画光」的地方不会压暗内容 ——
+ * 这条约定和 src/fx 的覆盖层完全一致，可读性由它保证。
+ */
+.water-container[data-mode='fallback'] {
+  /* 内容可能比容器高，竖向滚动要留着 */
+  touch-action: pan-y;
+}
+
+.water-container[data-mode='fallback'] .water-container__scene {
+  display: none;
+}
+
+.water-container[data-mode='fallback'] .water-container__content {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  overflow: auto;
+}
+
+.water-container[data-mode='fallback'] .water-container__water {
+  mix-blend-mode: var(--wc-overlay);
+}
