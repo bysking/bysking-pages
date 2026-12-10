@@ -45,6 +45,32 @@
         border-color: #4b8cff;
         color: #9dc0ff;
       }
+      /* 调参面板：滑杆一行一个，标签定宽便于扫读 */
+      .panel {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 8px 20px;
+        padding: 14px 16px;
+        border: 1px solid #232a36;
+        border-radius: 12px;
+        background: #14181f;
+      }
+      .slider {
+        display: grid;
+        grid-template-columns: 120px 1fr 46px;
+        align-items: center;
+        gap: 10px;
+        font: 12px ui-monospace, monospace;
+        color: #9aa3b2;
+      }
+      .slider__value {
+        text-align: right;
+        color: #e6e8ee;
+      }
+      .slider input[type='range'] {
+        width: 100%;
+        accent-color: #4b8cff;
+      }
       /* 水面容器里的示例内容 */
       .card {
         display: grid;

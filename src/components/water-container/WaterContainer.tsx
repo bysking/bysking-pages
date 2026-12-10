@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPond, type PondHandle, type PondMode } from './engine/pond'
+import type { WaterConfigInput } from './engine/config'
 import {
   mountDrawable,
   supportsHtmlInCanvas,
@@ -7,9 +8,18 @@ import {
 } from './engine/html-in-canvas'
 import './water-container.css'
 
+export type { WaterConfigInput, WaterRippleConfig, WaterLookConfig } from './engine/config'
+
 export interface WaterContainerHandle {
   /** 在容器坐标（CSS px）激起一圈涟漪 */
   splash(x: number, y: number, strength?: number): void
+  /**
+   * 运行期热更新参数（只传要改的项）。
+   * 适合「滑杆拖动实时看效果」这种场景；传 props.config 则是声明式。
+   */
+  setConfig(patch: WaterConfigInput): void
+  /** 当前生效的完整配置（含默认值），调参面板可以读它初始化 */
+  readonly config: PondHandle['config'] | null
   /** 仅 dev 构建下存在：调参页/控制台读内部状态用 */
   readonly debug?: PondHandle['debug']
 }
@@ -30,6 +40,14 @@ export interface WaterContainerProps {
   radius?: number | string
   /** 关掉「无操作时也偶尔丢水滴」的自动涟漪 */
   ambient?: boolean
+  /**
+   * 水波参数（只写想改的项，其余走默认值）。
+   *
+   * 变了会通过 setConfig 热更新，**不会重建引擎** —— 所以拿它接滑杆也没问题。
+   * 唯一例外是 ripple.resolution 和 look.dpr：它们会重建高度场 / 画布，
+   * 正在扩散的波纹会被清掉。
+   */
+  config?: WaterConfigInput
   className?: string
   /** 命令式接口：业务里想主动激起水花时用 */
   apiRef?: { current: WaterContainerHandle | null }
@@ -63,6 +81,7 @@ export default function WaterContainer({
   height = 360,
   radius = 20,
   ambient = true,
+  config,
   className,
   apiRef,
 }: WaterContainerProps) {
@@ -71,6 +90,8 @@ export default function WaterContainer({
   const contentRef = useRef<HTMLDivElement>(null)
   const sceneCanvasRef = useRef<HTMLCanvasElement>(null)
   const waterCanvasRef = useRef<HTMLCanvasElement>(null)
+  /** 引擎实例。用 ref 持有：config 变化要调它的 setConfig，而不是重建它 */
+  const pondRef = useRef<PondHandle | null>(null)
 
   // 首屏就定下来，否则会先按 fallback 建一遍引擎再拆掉重建。
   // 能力检测只读 CanvasRenderingContext2D.prototype，纯读无副作用，可以放初始化里。
@@ -107,15 +128,36 @@ export default function WaterContainer({
         if (useScene) setDegraded(true)
       },
     })
+    pondRef.current = pond
 
     if (!pond && useScene) {
       // 着色器起不来：同理，内容压在 canvas 里会直接看不见，先切回叠光模式
       setDegraded(true)
     }
-    if (apiRef) apiRef.current = pond ? { splash: pond.splash, debug: pond.debug } : null
+    if (apiRef) {
+      apiRef.current = pond
+        ? {
+            splash: pond.splash,
+            setConfig: pond.setConfig,
+            // 必须用 getter：写成 `config: pond.config` 会把创建那一刻的值快照下来，
+            // 之后 setConfig 改了引擎内部的配置，外面读到的还是旧的（调参面板会「拖了不动」）
+            get config() {
+              return pond.config
+            },
+            debug: pond.debug,
+          }
+        : // 库降级成纯内容时也把接口留出来（空实现），调用方不用到处判空
+          {
+            splash: () => {},
+            setConfig: () => {},
+            config: null,
+            debug: undefined,
+          }
+    }
 
     return () => {
       pond?.dispose()
+      pondRef.current = null
       if (apiRef) apiRef.current = null
       if (sceneCanvas) {
         unmountDrawable(sceneCanvas, content)
@@ -126,7 +168,24 @@ export default function WaterContainer({
       // 少了这一步，切模式/卸载后 React 以为自己还挂在那儿，实际节点已经丢了。
       if (content.parentElement !== slot) slot.appendChild(content)
     }
+    // config 刻意不在依赖里：它是要"同步给引擎的值"，不是"要重建引擎的原因"。
+    // 重建会丢掉正在扩散的波纹，还会让 StrictMode 多挂一次 —— 见下面那个 effect。
   }, [htmlInCanvas, ambient, apiRef])
+
+  /**
+   * 参数热更新。
+   *
+   * 刻意不把 config 放进上面那个建引擎的 effect：config 经常是内联对象字面量
+   * （`config={{ ripple: { damping: 0.99 } }}`），每次渲染都是新引用，进了依赖数组
+   * 就等于「每次渲染重建引擎」—— 波纹被清空、StrictMode 下还要多挂一次。
+   * 这里只把值推给已有引擎，引擎原地改配置（内部还会比一遍字段，值没变就直接返回）。
+   *
+   * 依赖里带 htmlInCanvas：切模式会重建引擎（两种模式的 DOM 结构不同），
+   * 新引擎是从默认值起来的，必须把同一份 config 再推一次，否则切换后参数被重置。
+   */
+  useEffect(() => {
+    if (config) pondRef.current?.setConfig(config)
+  }, [config, htmlInCanvas])
 
   return (
     <div

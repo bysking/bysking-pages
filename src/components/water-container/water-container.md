@@ -15,6 +15,7 @@
 WaterContainer.tsx      React 组件（外壳 + 模式探测 + 生命周期 + DOM 搬移）
 water-container.css     两种模式的样式与自定义属性
 engine/
+  config.ts             参数定义、默认值、范围校验、补丁合并
   pond.ts               引擎：串起 内容 / 鱼 / 涟漪 / 水 的一帧，两种模式只差最后一步合成
   water-shader.ts       水面 shader（一个 uUseScene 分支服务两种模式）
   ripples.ts            涟漪高度场（离散波动方程 + 阻尼），CPU 侧
@@ -24,7 +25,7 @@ engine/
 ```
 
 调参页：`pnpm dev` 后打开 http://localhost:5173/dev/water-container-preview.html
-（切换 auto / live / fallback，控制台里有 `window.__pond` 可读内部状态）。
+（模式切换 + 8 条参数滑杆，控制台里有 `window.__pond` 可读内部状态、调 `setConfig`）。
 
 ### 用法
 
@@ -40,9 +41,96 @@ engine/
 | `height`  | 必须有确定高度，否则 canvas 量不到尺寸                                |
 | `radius`  | 圆角，水面和内容一起裁切                                              |
 | `ambient` | 关掉「无操作时自动丢水滴」（默认开）                                  |
-| `apiRef`  | `{ current: { splash(x, y, strength) } }`，业务里主动激起水花         |
+| `config`  | 水波参数，见下（只写想改的项）                                        |
+| `apiRef`  | `splash()` / `setConfig()` / `config`，见下                           |
 
 自定义属性可以在使用处覆盖：`--wc-floor` / `--wc-floor-edge` / `--wc-tint` / `--wc-overlay`。
+
+### 参数配置（config）
+
+只写想改的项，其余走默认值；每一项都会做范围校验（外部传进来的 `steps: 100`、
+`damping: 2` 会让波动方程发散，必须挡住）。
+
+```tsx
+<WaterContainer
+  config={{
+    ripple: { damping: 0.99, steps: 2, dragStrength: 30 },
+    look: { refract: 0.12, caustic: 0.25, tintColor: '#1b4d4a' },
+    ambient: { interval: [3, 6], strength: 12 },
+  }}
+>
+```
+
+**ripple**（水波行为，与模式无关）
+
+| 项             | 默认    | 范围      | 说明                                              |
+| -------------- | ------- | --------- | ------------------------------------------------- |
+| `damping`      | `0.987` | 0.8~0.999 | 越大波纹活得越久、扩散越远                        |
+| `steps`        | `2`     | 1~4       | 每帧子步数，越大波传得越快（1 明显拖沓）          |
+| `resolution`   | `200`   | 64~400    | 高度场长边格数，越大越细腻，CPU 成本约按平方增长  |
+| `radius`       | `1`     | 0.2~3     | 水滴半径倍率                                      |
+| `dragStrength` | `34`    | 0~200     | 划动激起的水波强度                                |
+| `tapStrength`  | `55`    | 0~200     | 点击激起的水波强度                                |
+
+**look**（观感）
+
+| 项         | live / fallback 默认 | 范围    | 说明                                    |
+| ---------- | -------------------- | ------- | --------------------------------------- |
+| `refract`  | 0.16 / 0.22          | 0~0.6   | 折射强度（uv 单位）                     |
+| `caustic`  | 0.2 / 0.32           | 0~1.5   | 焦散（水下光网）强度                    |
+| `specular` | 0.45 / 0.65          | 0~2     | 高光强度                                |
+| `crest`    | 0.2 / 0.55           | 0~2     | 波峰亮边（fallback 的涟漪主要靠它可见） |
+| `tint`     | 0.85 / 0.3           | 0~1.5   | 水体染色强度                            |
+| `tintColor`| 跟 `--wc-tint`       | —       | 水体颜色，覆盖 CSS 变量                 |
+| `dpr`      | `2`                  | 1~3     | 渲染 dpr 上限，低端设备调 1.25 省像素   |
+| `motion`   | `1`                  | 0~2     | 视觉时间流速；0 = 不推进动画时钟        |
+
+`look` 的默认值**分模式**：fallback 只能加光、没有真实水底可比对，所以折射和焦散给得更高，
+不然看不见；live 有水底暗部，同一组数值会过曝。想两种模式观感一致就直接传绝对值。
+
+> `motion: 0` 只冻结时钟（焦散/高光不再流动），**涟漪的扩散仍按真实时间走** ——
+> 否则水波会停在半路，那不是「静止的水面」，是坏掉的水面。
+
+**ambient**（自动丢水滴）
+
+| 项         | 默认         | 范围     | 说明                     |
+| ---------- | ------------ | -------- | ------------------------ |
+| `interval` | `[2.2, 5.6]` | 0.2~30   | 间隔区间（秒），随机取值 |
+| `strength` | `20`         | 0~120    | 强度；0 = 关掉自动涟漪   |
+
+### 热更新 vs 重建
+
+`config` 变化走 `setConfig()` 原地改配置，**不重建引擎**：
+
+- 会重建的只有两项：`ripple.resolution`（高度场尺寸变了）和 `look.dpr`（画布像素数变了）。
+  代价是正在扩散的波纹被清掉 —— 调参时无感，滑杆拖动时才有感知，所以滑杆别接这两项。
+- `look.tintColor` 变化会重读主题并重绘水底缓存。
+
+正因为不重建，`config` 里即使每次渲染都传一个新对象字面量也安全：
+
+```tsx
+// 内联字面量每次渲染都是新引用，但因为不进 effect 依赖、只走 setConfig，
+// 不会导致引擎重建（波纹不会被打断）
+<WaterContainer config={{ look: { tint: brightness } }} />
+```
+
+### 命令式接口
+
+`apiRef` 上除了 `splash(x, y, strength)`，还有：
+
+```tsx
+const api = useRef<WaterContainerHandle | null>(null)
+
+// 运行期改参数（滑杆/控制台/主题切换）
+api.current?.setConfig({ ripple: { damping: 0.995 } })
+
+// 读当前生效的完整配置（含默认值），用来初始化调参面板
+const damping = api.current?.config?.ripple.damping
+```
+
+`config` 是 getter（live 值），不是创建时的快照 —— 否则 `setConfig` 之后外面读到的还是旧值。
+WebGL 起不来时接口仍然存在（空实现 + `config: null`），调用方不用到处判空。
+
 
 ### 两种模式
 

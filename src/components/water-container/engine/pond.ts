@@ -14,6 +14,16 @@
  */
 
 import { clamp } from '../../../lib/math'
+import {
+  patchWaterConfig,
+  resolveWaterConfig,
+  type PondMode,
+  type WaterConfig,
+  type WaterConfigInput,
+} from './config'
+
+// 引擎层对外也 re-export 一份：组件只 import pond 就够，不用同时记住 config 模块
+export type { PondMode, WaterConfig, WaterConfigInput }
 import { FishFlock } from './fish'
 import { createDrawablePainter } from './html-in-canvas'
 import {
@@ -26,9 +36,6 @@ import {
 } from './gl'
 import { RippleField, rippleGridSize } from './ripples'
 import { WATER_FRAGMENT } from './water-shader'
-
-/** 最高 dpr：全屏 shader 在 3x 屏上白烧一倍像素，2x 已经看不出差别 */
-const MAX_DPR = 2
 
 /** 画布类纹理的单元分配：改这里也要改下面三行 uniform1i */
 const UNIT_SCENE = 0
@@ -59,8 +66,6 @@ const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 /** drawElementImage 连续失败到这个次数，就认定这台浏览器其实不干活，降级 */
 const MAX_PAINT_FAILURES = 3
 
-export type PondMode = 'live' | 'fallback'
-
 export interface PondParams {
   /** 容器根元素：量尺寸、挂指针监听 */
   root: HTMLElement
@@ -73,6 +78,8 @@ export interface PondParams {
   sceneCanvas?: HTMLCanvasElement | null
   /** 无操作时也偶尔丢一颗水滴，让水面一直在动 */
   ambient?: boolean
+  /** 参数配置（只写想改的项，其余走默认值） */
+  config?: WaterConfigInput
   /** live 模式下 drawElementImage 实际不工作时通知组件降级 */
   onDegrade?: (reason: string) => void
 }
@@ -80,6 +87,13 @@ export interface PondParams {
 export interface PondHandle {
   /** 在容器坐标系（CSS px）里激起一圈涟漪 */
   splash(x: number, y: number, strength?: number): void
+  /**
+   * 运行期热更新参数：只传要改的项，其余沿用当前值。
+   * 改分辨率/涟漪相关项会重建高度场（会清掉正在扩散的波纹）。
+   */
+  setConfig(patch: WaterConfigInput): void
+  /** 当前生效的完整配置（调试/调参面板用） */
+  readonly config: WaterConfig
   dispose(): void
   /** 仅 dev 构建下存在：调参页用它读内部状态（鱼的位置、涟漪场尺寸等） */
   readonly debug?: {
@@ -105,7 +119,22 @@ interface GlResources {
 }
 
 export function createPond(params: PondParams): PondHandle | null {
-  const { root, waterCanvas, content, mode, sceneCanvas, ambient = true, onDegrade } = params
+  const {
+    root,
+    waterCanvas,
+    content,
+    mode,
+    sceneCanvas,
+    ambient = true,
+    onDegrade,
+  } = params
+
+  /**
+   * 生效中的完整配置。用 let 而不是 const：setConfig 要原地替换，
+   * 但读它的地方（applySize / render / updateRipples）都闭包捕获这个变量，
+   * 所以替换后下一个 tick 就生效，无需重建引擎。
+   */
+  let config = resolveWaterConfig(mode, params.config)
 
   const context = waterCanvas.getContext('webgl', {
     // 两种模式都写 alpha=1（见 shader 的 gl_FragColor）。alpha:true 是为了 fallback
@@ -173,10 +202,14 @@ export function createPond(params: PondParams): PondHandle | null {
     const style = getComputedStyle(root)
     const pick = (name: string, fallback: string): string =>
       style.getPropertyValue(name).trim() || fallback
+    // 优先级：config.look.tintColor（props/运行期配置）> CSS 变量 --wc-tint > 默认值。
+    // 这样两种调节方式都能用：想「跟着主题走」就用 CSS 变量，想「这个实例单独定色」
+    // 就传 tintColor。
+    const tintSource = config.look.tintColor ?? pick('--wc-tint', 'rgb(40 107 102)')
     theme = {
       floor: pick('--wc-floor', '#123a34'),
       floorEdge: pick('--wc-floor-edge', '#06110f'),
-      tint: parseRgb(pick('--wc-tint', 'rgb(40 107 102)'), [0.16, 0.42, 0.4]),
+      tint: parseRgb(tintSource, [0.16, 0.42, 0.4]),
     }
   }
 
@@ -283,7 +316,7 @@ export function createPond(params: PondParams): PondHandle | null {
 
     size.width = width
     size.height = height
-    size.dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR)
+    size.dpr = Math.min(window.devicePixelRatio || 1, config.look.dpr)
 
     waterCanvas.width = Math.round(width * size.dpr)
     waterCanvas.height = Math.round(height * size.dpr)
@@ -293,7 +326,7 @@ export function createPond(params: PondParams): PondHandle | null {
     koiCanvas.width = width
     koiCanvas.height = height
 
-    const grid = rippleGridSize(width, height)
+    const grid = rippleGridSize(width, height, config.ripple.resolution)
     if (grid.w !== field.width || grid.h !== field.height) {
       field = new RippleField(grid.w, grid.h)
     } else {
@@ -331,7 +364,7 @@ export function createPond(params: PondParams): PondHandle | null {
     field.drop(
       x / Math.max(1, size.width),
       y / Math.max(1, size.height),
-      clamp(field.width / 90, 2.5, 7) * radiusScale,
+      clamp(field.width / 90, 2.5, 7) * radiusScale * config.ripple.radius,
       amplitude,
     )
   }
@@ -365,7 +398,7 @@ export function createPond(params: PondParams): PondHandle | null {
     if (dist < 3) return
     // 沿路径插值，最多补 6 个点（再快就牺牲精度，看起来仍是一整条拖痕）
     const steps = Math.min(6, Math.max(1, Math.round(dist / 7)))
-    const strength = clamp(Math.min(dist, 42) / 42, 0.15, 0.8) * 34
+    const strength = clamp(Math.min(dist, 42) / 42, 0.15, 0.8) * config.ripple.dragStrength
     for (let i = 1; i <= steps; i++) {
       const t = i / steps
       splash(lastDropX + dx * t, lastDropY + dy * t, strength)
@@ -378,7 +411,7 @@ export function createPond(params: PondParams): PondHandle | null {
     const { x, y } = localPoint(event)
     if (x < 0 || y < 0 || x > size.width || y > size.height) return
     // 点击：一颗明显的水滴（半径也比划过时大）
-    splash(x, y, 55, 1.7)
+    splash(x, y, config.ripple.tapStrength, 1.7)
   }
 
   function onPointerLeave(): void {
@@ -429,7 +462,7 @@ export function createPond(params: PondParams): PondHandle | null {
   ro.observe(root)
 
   // ---------- 主循环 ----------
-  let ambientTimer = 1.2
+  let ambientTimer = config.ambient.interval[0]
 
   function updateFish(dt: number, time: number): void {
     // 减少动效时鱼几乎不动，也就不躲指针（「不动」和「躲」会互相打架）
@@ -459,15 +492,17 @@ export function createPond(params: PondParams): PondHandle | null {
   }
 
   function updateRipples(dt: number): void {
-    if (!reducedMotion && ambient) {
+    const { interval, strength } = config.ambient
+    if (!reducedMotion && ambient && strength > 0) {
       ambientTimer -= dt
       if (ambientTimer <= 0) {
-        ambientTimer = 2.2 + Math.random() * 3.4
-        field.drop(Math.random(), Math.random(), 2.4, 14 + Math.random() * 12)
+        ambientTimer = interval[0] + Math.random() * (interval[1] - interval[0])
+        // 强度换算成振幅：strength 是 0~120 的「主观强度」，振幅取它的 70%~100%
+        field.drop(Math.random(), Math.random(), 2.4, strength * (0.7 + Math.random() * 0.3))
       }
     }
-    // 每帧推进两次：一次波速明显偏慢，两次才像真实水面（见 RippleField.step）
-    field.step(0.987, 2)
+    // 子步数与阻尼都可配：1 步波速明显偏慢，2 步是默认手感（见 RippleField.step）
+    field.step(config.ripple.damping, config.ripple.steps)
   }
 
   function uploadHeight(): void {
@@ -499,17 +534,19 @@ export function createPond(params: PondParams): PondHandle | null {
     bindQuad(program)
 
     const live = mode === 'live'
+    const look = config.look
     gl.uniform2f(uniforms.uTexel, 1 / field.width, 1 / field.height)
-    gl.uniform1f(uniforms.uTime, time)
+    // motion 只是把时钟放慢/冻结；涟漪的扩散仍按真实 dt 走，
+    // 否则 motion=0 会让水波停在半路（那不是「静止的水面」，是坏掉的水面）
+    gl.uniform1f(uniforms.uTime, time * look.motion)
     gl.uniform1f(uniforms.uAspect, size.width / Math.max(1, size.height))
     gl.uniform1f(uniforms.uUseScene, live ? 1 : 0)
     // 折射用 uv 单位：容器越大、同样的梯度在屏幕上位移越多，视觉上才是「一样的水」
-    gl.uniform1f(uniforms.uRefract, live ? 0.16 : 0.22)
-    gl.uniform1f(uniforms.uCaustic, live ? 0.2 : 0.32)
-    gl.uniform1f(uniforms.uSpecular, live ? 0.45 : 0.65)
-    // 降级模式下没有折射可看，涟漪全靠波峰亮边，所以给得更高
-    gl.uniform1f(uniforms.uCrest, live ? 0.2 : 0.55)
-    gl.uniform1f(uniforms.uTint, live ? 0.85 : 0.3)
+    gl.uniform1f(uniforms.uRefract, look.refract)
+    gl.uniform1f(uniforms.uCaustic, look.caustic)
+    gl.uniform1f(uniforms.uSpecular, look.specular)
+    gl.uniform1f(uniforms.uCrest, look.crest)
+    gl.uniform1f(uniforms.uTint, look.tint)
     gl.uniform3f(uniforms.uWaterTint, theme.tint[0], theme.tint[1], theme.tint[2])
 
     hoverGlow = Math.max(0, hoverGlow - 0.02)
@@ -542,8 +579,66 @@ export function createPond(params: PondParams): PondHandle | null {
   applySize()
   raf = requestAnimationFrame(tick)
 
+  /**
+   * 运行期热更新。
+   *
+   * 为什么要分「轻/重」两类处理：
+   * - 大部分参数（观感强度、强度、阻尼、子步数）每帧都会被读到，替换 config 即可；
+   * - 分辨率 / dpr / 颜色会改变资源本身（高度场尺寸、画布像素数、池底色），
+   *   必须走一次重建或重绘，否则要么不生效，要么尺寸对不上。
+   */
+  function setConfig(patch: WaterConfigInput): void {
+    if (disposed) return
+    const prev = config
+    const next = patchWaterConfig(prev, mode, patch)
+    // 逐字段比一遍：props 里 config 常是内联字面量，每次渲染都是新引用，
+    // 而 effect 每次渲染都会调到这里。不比较的话「resolution 每次渲染都重建
+    // 高度场」会把正在扩散的波纹不停清掉 —— 看起来就是水波永远起不来。
+    if (
+      next.ripple.damping === prev.ripple.damping &&
+      next.ripple.steps === prev.ripple.steps &&
+      next.ripple.resolution === prev.ripple.resolution &&
+      next.ripple.radius === prev.ripple.radius &&
+      next.ripple.dragStrength === prev.ripple.dragStrength &&
+      next.ripple.tapStrength === prev.ripple.tapStrength &&
+      next.look.refract === prev.look.refract &&
+      next.look.caustic === prev.look.caustic &&
+      next.look.specular === prev.look.specular &&
+      next.look.crest === prev.look.crest &&
+      next.look.tint === prev.look.tint &&
+      next.look.tintColor === prev.look.tintColor &&
+      next.look.dpr === prev.look.dpr &&
+      next.look.motion === prev.look.motion &&
+      next.ambient.interval[0] === prev.ambient.interval[0] &&
+      next.ambient.interval[1] === prev.ambient.interval[1] &&
+      next.ambient.strength === prev.ambient.strength
+    ) {
+      return
+    }
+    config = next
+
+    const resolutionChanged = config.ripple.resolution !== prev.ripple.resolution
+    const dprChanged = config.look.dpr !== prev.look.dpr
+    const tintChanged = config.look.tintColor !== prev.look.tintColor
+    if (tintChanged) {
+      readTheme()
+      // 池底色变了：水底缓存与整块画面都得重画
+      floorDirty = true
+      requestScenePaint()
+    }
+    if (resolutionChanged || dprChanged) {
+      // applySize 内部会重建高度场（按新分辨率）并按新 dpr 重设画布尺寸。
+      // 代价是正在扩散的波纹会被清掉 —— 调参时无感，反正用户刚要动参数。
+      applySize()
+    }
+  }
+
   return {
     splash,
+    setConfig,
+    get config() {
+      return config
+    },
     debug: import.meta.env.DEV
       ? {
           field: () => field,
