@@ -11,17 +11,20 @@ export default function Home({
     <section className='page'>
       <h1>
         荷塘·
-        <span style={{color: 'red'}}>月</span>·色
+        <span style={{ color: 'red' }}>月</span>·色
       </h1>
       <div className='home-pond__inner'>
         <h2>
-          本项目由 【b-code Agent + Deepseek-v4.1-flash】 完成 参考项目
-          <a
-            target='_blank'
-            href='https://html-in-canvas.dev/demos/wishing-pond'
-          >
-            wishing-pond
-          </a>
+          本项目由 【b-code Agent + Deepseek-v4.1-flash】 完成
+          <div>
+            参考项目
+            <a
+              target='_blank'
+              href='https://html-in-canvas.dev/demos/wishing-pond'
+            >
+              wishing-pond
+            </a>
+          </div>
         </h2>
         <p>
           鼠标划过或点击水面会激起涟漪；鱼会躲开指针。文字可以选中，链接可以点。
