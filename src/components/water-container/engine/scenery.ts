@@ -27,6 +27,16 @@ interface Lily {
   phase: number
   /** 色相微扰：有的偏黄绿、有的偏冷绿 */
   hue: number
+  /**
+   * 被戳之后的滑行速度（CSS px/s）。非零时位置每帧更新，指数衰减到静止。
+   *
+   * 荷叶没有「目标位置」——它就是被推了一下然后自己停下。这样连点几下会连续
+   * 滑，而不是瞬移到某个新坐标。
+   */
+  vx: number
+  vy: number
+  /** 被推时附加的自转速度（rad/s），同样衰减 */
+  spin: number
 }
 
 /** 一只萤火虫 */
@@ -88,6 +98,9 @@ export class PondScenery {
         notch: this.rand() * Math.PI * 2,
         phase: this.rand() * Math.PI * 2,
         hue: this.rand(),
+        vx: 0,
+        vy: 0,
+        spin: 0,
       })
     }
 
@@ -130,6 +143,89 @@ export class PondScenery {
       return best
     }
     return best
+  }
+
+  /** 荷叶的只读快照（调试用：位置/半径/速度） */
+  get lilySnapshot(): readonly { x: number; y: number; r: number; vx: number; vy: number }[] {
+    return this.lilies
+  }
+
+  /**
+   * 戳一下荷叶：命中就让这片叶子顺着力方向滑开。
+   *
+   * 返回命中的叶子下标（没命中返回 -1），引擎据此决定水花大小 ——
+   * 点中叶子时水花要小一点，否则和点水面的反馈分不出来。
+   *
+   * 为什么不是「换个随机位置」：瞬移会让点击看起来像 bug（叶子凭空消失又出现），
+   * 而且违背「它是一张浮在水上的叶子」的直觉。给它一个速度然后让它自己滑停，
+   * 手感是连续的，连点会累加。
+   */
+  poke(x: number, y: number): number {
+    for (let i = this.lilies.length - 1; i >= 0; i--) {
+      const l = this.lilies[i]
+      const dx = l.x - x
+      const dy = l.y - y
+      const dist = Math.hypot(dx, dy)
+      // 命中半径用叶子自身的半径：点叶子边缘也该有反应
+      if (dist > l.r) continue
+      // 正好点在圆心时没有方向，随机抛一个，避免除零后速度变成 NaN
+      const a = dist > 0.5 ? Math.atan2(dy, dx) : this.rand() * Math.PI * 2
+      // 越靠边缘推得越猛（力臂大），中心点一下只是轻轻挪开
+      const leverage = 0.45 + 0.55 * Math.min(1, dist / l.r)
+      const kick = 150 * leverage
+      l.vx += Math.cos(a) * kick
+      l.vy += Math.sin(a) * kick
+      // 顺手给它一点自转，看起来像被水波带歪了
+      l.spin += (this.rand() - 0.5) * 2.4
+      return i
+    }
+    return -1
+  }
+
+  /**
+   * 推进荷叶的滑行（每帧调用）。
+   *
+   * 用指数阻尼而不是线性减速：线性减速会在归零那一帧突然静止，而指数衰减是
+   * 永远在变慢 —— 观感上才像水里的阻力。
+   */
+  update(dt: number): void {
+    if (dt <= 0) return
+    for (const l of this.lilies) {
+      if (l.vx === 0 && l.vy === 0 && l.spin === 0) continue
+      l.x += l.vx * dt
+      l.y += l.vy * dt
+      l.notch += l.spin * dt
+
+      // 池壁：撞到边界就停住（荷叶不该滑出水面）
+      const margin = l.r * 0.55
+      if (l.x < margin) {
+        l.x = margin
+        l.vx = Math.abs(l.vx) * 0.35
+      } else if (l.x > this.width - margin) {
+        l.x = this.width - margin
+        l.vx = -Math.abs(l.vx) * 0.35
+      }
+      if (l.y < margin) {
+        l.y = margin
+        l.vy = Math.abs(l.vy) * 0.35
+      } else if (l.y > this.height - margin) {
+        l.y = this.height - margin
+        l.vy = -Math.abs(l.vy) * 0.35
+      }
+
+      // 阻尼：lambda 越大停得越快。2.6 让一次点击滑出约 1/2 个叶子直径
+      const decay = Math.exp(-2.6 * dt)
+      l.vx *= decay
+      l.vy *= decay
+      l.spin *= decay
+
+      // 速度小到看不出来就归零，免得永远在跑积分
+      if (Math.hypot(l.vx, l.vy) < 1.5) {
+        l.vx = 0
+        l.vy = 0
+      }
+      if (Math.abs(l.spin) < 0.02) l.spin = 0
+    }
   }
 
   /**
@@ -216,7 +312,8 @@ export class PondScenery {
   /** 荷叶：一个带缺口的圆 + 浅色叶脉，随水波极缓地上下浮动 */
   private drawLilies(ctx: CanvasRenderingContext2D, time: number): void {
     for (const l of this.lilies) {
-      // 起伏极小（±1.5%），它是浮在水面的，不该像船一样晃
+      // 起伏极小（±1.5%），它是浮在水面的，不该像船一样晃。
+      // 被戳之后滑行的位移已经写进 l.x/l.y（见 update），这里只加这一点浮动。
       const bob = Math.sin(time * 0.6 + l.phase) * l.r * 0.015
       const wobble = Math.sin(time * 0.45 + l.phase) * 0.06
       const x = l.x

@@ -13,9 +13,9 @@ export default function Home({
         荷塘·
         <span style={{ color: 'red' }}>月</span>·色
       </h1>
-      <div className='home-pond__inner'>
-        <h2>
-          本作品由 b-code Agent & Deepseek-v4.1-flash 完成，参考项目
+      <div className='home-pond__inner' >
+        <h2 style={{color: 'gray'}}>
+          本作品由 <span style={{ color: 'yellow' }}>b-code Agent & Deepseek-v4.1-flash</span> 完成，参考
           <div>
             
             <a

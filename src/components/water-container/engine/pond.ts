@@ -118,6 +118,8 @@ export interface PondHandle {
     foods: () => readonly FishFood[]
     koiCanvas: HTMLCanvasElement
     decorCanvas: HTMLCanvasElement
+    /** 荷叶快照：位置/半径/当前速度（调参页用它验证「点了会滑」） */
+    lilies: () => readonly { x: number; y: number; r: number; vx: number; vy: number }[]
   }
 }
 
@@ -484,14 +486,18 @@ export function createPond(params: PondParams): PondHandle | null {
     lastDropY = y
   }
 
-  /** 落点：点中鱼就让它窜开，否则丢一颗明显的水滴 */
+  /** 落点：点中鱼 / 荷叶就让它动起来，否则丢一颗明显的水滴 */
   function pressAt(x: number, y: number): void {
     if (x < 0 || y < 0 || x > size.width || y > size.height) return
     // 点鱼儿：它会沿当前朝向窜出一个身位。这一步要**在**丢水花之前做，
     // 因为命中鱼时水花要小一号，不然「点了鱼」和「点了水面」的反馈完全一样，
     // 用户不知道点中了没有。
     const hitFish = flock.tap(x, y)
-    splash(x, y, hitFish ? config.ripple.tapStrength * 0.5 : config.ripple.tapStrength, hitFish ? 1.1 : 1.7)
+    // 点荷叶：让它顺着力方向滑开。荷叶浮在水面上，点在它身上就先别穿越去点水。
+    // 顺序放在鱼之后：鱼在水里游，视觉上更「前面」，同时压住时的优先级也一致。
+    const hitLily = !hitFish && scenery.poke(x, y) >= 0
+    const tapped = hitFish || hitLily
+    splash(x, y, tapped ? config.ripple.tapStrength * 0.5 : config.ripple.tapStrength, tapped ? 1.1 : 1.7)
   }
 
   function onPointerMove(event: PointerEvent): void {
@@ -652,7 +658,11 @@ export function createPond(params: PondParams): PondHandle | null {
     flock.draw(koiCtx, time)
     if (foods.length > 0) flock.drawFood(koiCtx, foods, time)
 
-    // 景物层每帧整张重画：萤火虫在漂、月亮在呼吸、荷叶在起伏
+    // 景物层每帧整张重画：萤火虫在漂、月亮在呼吸、荷叶在起伏。
+    // 荷叶被点过之后还要滑行 —— 先推进速度再画，画的才是这一帧的位置。
+    // 这一步不受 reducedMotion 影响：它是「用户主动触发」的反馈，
+    // 和自动播放的装饰动画不是一回事（后者才该被减弱动效关掉）。
+    scenery.update(dt)
     if (decorCtx) {
       decorCtx.setTransform(1, 0, 0, 1, 0, 0)
       decorCtx.clearRect(0, 0, decorCanvas.width, decorCanvas.height)
@@ -925,6 +935,7 @@ export function createPond(params: PondParams): PondHandle | null {
           foods: () => foods,
           koiCanvas,
           decorCanvas,
+          lilies: () => scenery.lilySnapshot,
         }
       : undefined,
     dispose() {
