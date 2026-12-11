@@ -87,9 +87,9 @@
       "mtimeMs": 1796867185422.2112
     },
     "src/components/water-container/engine/fish.ts": {
-      "sha": "93ad45f7f7fd27c78ed2e08354b7e5bb7bbfaebe8d761eac9aed8dbce4d5cff2",
-      "size": 36062,
-      "mtimeMs": 1797002282990.821
+      "sha": "0cd12464bc72e7f0a545ce41c515234542a520d287f25ff6da80c42fa5057c9a",
+      "size": 36396,
+      "mtimeMs": 1797002721715.5366
     },
     "src/components/water-container/engine/gl.ts": {
       "sha": "8a663dfc7329325790c47907fe3761e7d94a9391ce72f1b7eb3465e719060e77",
@@ -102,9 +102,9 @@
       "mtimeMs": 1796816952205.404
     },
     "src/components/water-container/engine/pond.ts": {
-      "sha": "33c29cc62e5d75770d2f5bf95842af51117270816604736e5ec3e8383c007f31",
-      "size": 31537,
-      "mtimeMs": 1797002110609.542
+      "sha": "c5ee4877876a9a9043c6f8db6e8a241e2f1f2ae1eba44b96e347b8b1ac62c69e",
+      "size": 32128,
+      "mtimeMs": 1797002760650.2568
     },
     "src/components/water-container/engine/ripples.ts": {
       "sha": "95fc5200e54d2ef592769b68d182b77e736b3a8a5b0539d1dfdab419ac02144e",
@@ -193,10 +193,10 @@
     "src/components/Nav.tsx": "99d93d88b0091dbc055236ed8d6664c684e7e56008bd566d28cd8a3db436707b",
     "src/components/water-container/WaterContainer.tsx": "acb65e416a42bbdf8fce781ec75b8ff5381532b8f95932a82afd91fda348cb09",
     "src/components/water-container/engine/config.ts": "24405f78dfed1fbcf94796594930c8dc81456bd2f2e146b3b67b6c0bfc85abc2",
-    "src/components/water-container/engine/fish.ts": "94f1c0a1d08910209f36f152b764fef80cad299ef959bd1cff4270c0e8dbfea0",
+    "src/components/water-container/engine/fish.ts": "8ffbae2c4414cc2edfc7e94ee57f16d481cb4802ae3de84571cf6e4b486c7377",
     "src/components/water-container/engine/gl.ts": "fdeaac58cbdf52bdf132360a95e9c529a2bb79c878356e3135005e5527c32402",
     "src/components/water-container/engine/html-in-canvas.ts": "347836f53d3d9e1ca9176d8b95ab1c5d9486e04c02cba10a3328ffa23ea5c5ff",
-    "src/components/water-container/engine/pond.ts": "6f268d04261ce89d36f55ac9301e5d6edae975a3ff88757c54460035d2d8cc21",
+    "src/components/water-container/engine/pond.ts": "dd41de3e3381d12664ad6999da2480c3481a02d019f43db47a310f971603084b",
     "src/components/water-container/engine/ripples.ts": "c02b20f6bd8c2721d97bc7c58321a86978122582f4d1a1515b5b8ebe9df8280b",
     "src/components/water-container/engine/water-shader.ts": "2b5d0d5f41085c2e7ae9e5155a97456dde48a580285ae03020db2fd08afb6dd0",
     "src/components/water-container/water-container.css": "37437b8b59a1638b06b1578848d382bd7fd946db6727c05735f25b1d66c88726",
@@ -245,5 +245,5 @@
     "tsconfig.node.json": "observed",
     "vite.config.ts": "indexed"
   },
-  "updatedAt": "2026-12-11T15:19:28.593Z"
+  "updatedAt": "2026-12-11T15:27:56.058Z"
 }

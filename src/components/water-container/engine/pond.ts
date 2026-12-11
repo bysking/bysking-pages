@@ -550,8 +550,8 @@ export function createPond(params: PondParams): PondHandle | null {
     if (reducedMotion) return
     // 鱼自己也会推开一点水：一个合格的池子不该只在人碰它时才动
     const heads = flock.heads
-    // fishTimers 与 heads 一一对应；鱼会因爆掉而减少，这里顺手对齐长度，
-    // 否则新补进来的鱼会继承别人的倒计时
+    // fishTimers 与 heads 一一对应。爆掉补鱼后成员会移位，长度也可能临时对不上；
+    // 这里只管截短 + 用 `?? 0` 兜底新元素（倒计时只是环境水滴的随机节拍，错位无影响）。
     if (fishTimers.length > heads.length) fishTimers.length = heads.length
     for (let i = 0; i < heads.length; i++) {
       fishTimers[i] = (fishTimers[i] ?? 0) - dt
@@ -572,6 +572,7 @@ export function createPond(params: PondParams): PondHandle | null {
    *
    * 鱼爆掉不是凭空消失：它变回饲料，于是池子里的食物变多、其他鱼会过来吃 ——
    * 形成「长大 → 爆掉 → 喂饱别的鱼」的循环，而不是单向前进的死路。
+   * 同时鱼群那边会补上同等数量的小鱼（见 FishFlock.update 末尾）。
    */
   function collectBursts(): void {
     const bursts = flock.takeBursts()
@@ -600,6 +601,16 @@ export function createPond(params: PondParams): PondHandle | null {
           seed: Math.random() * 100,
         })
       }
+    }
+    // 补齐的小鱼要立刻有一朵入水水花。`takeSpawns` 平时由 applySize 消费，
+    // 但补鱼不经过 resize，不在这里读一次就会一直堆到下次改尺寸才一起冒出来。
+    for (const spot of flock.takeSpawns()) {
+      field.drop(
+        spot.x / Math.max(1, size.width),
+        spot.y / Math.max(1, size.height),
+        clamp(field.width / 140, 1.4, 3),
+        8,
+      )
     }
   }
 

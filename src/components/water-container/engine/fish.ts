@@ -542,12 +542,18 @@ export class FishFlock {
     // 爆掉的鱼在遍历结束后统一移除：在 for...of 里 splice 会跳过元素，
     // 而且 `pickFood`/`claimedBy` 在这一帧内还得能看到完整的成员表。
     if (this.bursts.length > 0) {
+      const before = this.fishes.length
       this.fishes = this.fishes.filter((f) => !f.burst)
-      // 全会炸完的话池子就空了、再也长不出鱼（鱼群只在 resize 时补数量）。
-      // 这里留一颗种：保留最后一条不让它炸，池子永远有活鱼，靠继续吃饲料恢复数量。
-      if (this.fishes.length === 0) {
-        const seed = this.makeFish(0)
-        if (seed) this.fishes.push(seed)
+      // 炸掉几条就补几条小鱼，池子里的鱼数保持恒定（不会越炸越少、也不会炸空）。
+      // 补的是**刚出生尺寸**的新鱼，所以「炸掉一条巨型鱼 → 换来一条小鱼」，
+      // 长大的成就感有代价，池子也不会被大鱼占满。
+      const lost = before - this.fishes.length
+      for (let i = 0; i < lost; i++) {
+        const fresh = this.makeFish(this.fishes.length)
+        if (!fresh) break
+        this.fishes.push(fresh)
+        // 新鱼入水带一朵小水花（和出生时一致，由引擎消费）
+        this.spawns.push({ x: fresh.x, y: fresh.y })
       }
     }
   }
