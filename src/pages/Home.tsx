@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import AmbientAudio from '../components/AmbientAudio';
 import type { WaterContainerHandle } from '../components/water-container/WaterContainer';
 
 export default function Home({
@@ -9,6 +10,8 @@ export default function Home({
 }) {
   return (
     <section className='page'>
+      {/* 首页才有背景音乐：挂在 Home 里，离开路由时组件卸载会顺手停掉音频 */}
+      <AmbientAudio />
       <h1>
         荷塘·
         <span style={{ color: 'red' }}>月</span>·色

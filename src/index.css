@@ -220,6 +220,116 @@ code {
   font-size: 14px;
 }
 
+/**
+ * 声音询问弹层。
+ *
+ * 它挂在 WaterContainer 里，而 live 模式下整棵子树会被 drawElementImage 画成
+ * 水底像素 —— 弹层会被水波折射、水体染色，按钮也变得不好点。
+ * 所以这里必须 `position: fixed` 逃出内容层叠上下文，并用很高的 z-index
+ * 盖在 `.fx-canvas`（z-index: 10）之上。
+ */
+.sound-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(6 10 14 / 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.sound-gate__panel {
+  width: min(360px, 100%);
+  padding: 26px 24px 22px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #14181f;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.55);
+  text-align: center;
+}
+
+.sound-gate__title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.sound-gate__hint {
+  margin: 0 0 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.sound-gate__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.sound-gate__btn {
+  flex: 1;
+  padding: 10px 0;
+  font: inherit;
+  font-size: 14px;
+  color: var(--fg);
+  background: #1b212b;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.sound-gate__btn:hover {
+  background: #232b37;
+  border-color: #3a4658;
+}
+
+.sound-gate__btn--yes {
+  background: #1f4a6b;
+  border-color: #2f6d9c;
+  color: #eaf4ff;
+}
+
+.sound-gate__btn--yes:hover {
+  background: #265a82;
+  border-color: #3f86bd;
+}
+
+.sound-gate__warn {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: #f0b37a;
+}
+
+/** 播放中的静音入口：低调地待在角落，随时能点 */
+.sound-toggle {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--muted);
+  background: rgb(20 24 31 / 0.8);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  backdrop-filter: blur(2px);
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.sound-toggle:hover {
+  color: var(--fg);
+  border-color: #3a4658;
+}
+
 @media (max-width: 560px) {
   .page h1 {
     font-size: 30px;
