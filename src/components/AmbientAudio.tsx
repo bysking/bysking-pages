@@ -7,12 +7,11 @@ import { useEffect, useRef, useState } from 'react'
  * 直接 `audio.play()` 会抛 NotAllowedError。而询问里的那次点击本身就是合法手势 ——
  * 所以「先问再播」不只是礼貌，它是绕过自动播放限制的**唯一可靠办法**。
  *
- * 不同意的人不应该被第二次打扰，也不该继续占带宽：选择会记在 sessionStorage 里，
- * 同一次访问内不再问（用 session 而不是 localStorage：下次打开页面还是该问一次）。
+ * 选择**不落存储**：每次进入/刷新页面都重新问一次，由用户当次决定。别加
+ * sessionStorage/localStorage —— 那会让「问了没答」和「答过」在刷新后表现不一致。
  */
 
 const TRACK = 'evening porch.mp3'
-const CHOICE_KEY = 'bysking:sound-choice'
 
 /** 站内资源必须拼上 Vite 的 base：仓库页部署在 /<repo>/ 子路径下，绝对路径会 404 */
 function trackUrl(): string {
@@ -21,38 +20,10 @@ function trackUrl(): string {
 
 type Choice = 'playing' | 'muted' | 'asking'
 
-/**
- * 读上次的选择。同一次会话内已经选过就别再问一遍。
- *
- * 用 sessionStorage 而不是 localStorage：下次打开页面还是该问一次，
- * 而不是永久静音/永久自动播。
- *
- * 直接读会抛异常的场景（Safari 无痕模式、被策略禁用存储）一律当作「还没选过」，
- * 不能因为读存储失败就让整块 UI 崩掉。
- */
-function readSavedChoice(): Choice {
-  try {
-    const saved = sessionStorage.getItem(CHOICE_KEY)
-    if (saved === 'playing' || saved === 'muted') return saved
-  } catch {
-    // 读不到就当没选过
-  }
-  return 'asking'
-}
-
-function saveChoice(choice: Choice): void {
-  try {
-    sessionStorage.setItem(CHOICE_KEY, choice)
-  } catch {
-    // 存不进去无所谓：本次会话内组件自己还持有 state
-  }
-}
-
 export default function AmbientAudio() {
   const audioRef = useRef<HTMLAudioElement | null>(null)
-  // 在初始化器里读，而不是放进 effect 再 setState —— 后者会多一轮渲染，
-  // 也违反 React Compiler 的 set-state-in-effect 规则。
-  const [choice, setChoice] = useState<Choice>(readSavedChoice)
+  // 不读任何存储：每次挂载都从「问一句」开始
+  const [choice, setChoice] = useState<Choice>('asking')
   /** 浏览器真的拒播时的兜底提示（理论上同意后一定能播，但策略/设备可能例外） */
   const [blocked, setBlocked] = useState(false)
 
@@ -74,7 +45,6 @@ export default function AmbientAudio() {
       await audio.play()
       audioRef.current = audio
       setChoice('playing')
-      saveChoice('playing')
       setBlocked(false)
     } catch (error) {
       // 走到这里通常是「手势丢失」或音频格式不被支持。
@@ -82,14 +52,12 @@ export default function AmbientAudio() {
       console.warn('[ambient-audio] 播放被拒绝', error)
       setBlocked(true)
       setChoice('muted')
-      saveChoice('muted')
     }
   }
 
   function mute(): void {
     audioRef.current?.pause()
     setChoice('muted')
-    saveChoice('muted')
   }
 
   if (choice === 'asking') {

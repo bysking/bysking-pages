@@ -182,9 +182,9 @@
       "mtimeMs": 1797005118773.9893
     },
     "src/components/AmbientAudio.tsx": {
-      "sha": "f549a35f940e54aa99c0d9064eae70c25636b9899405c2093f11ca258eb984ea",
-      "size": 4537,
-      "mtimeMs": 1797006539213.7607
+      "sha": "983b2dbdbbe6d2a322be5c5834e7e5e9494ee2fde5bc3345a67ceffac414efa8",
+      "size": 3487,
+      "mtimeMs": 1797007375791.202
     }
   },
   "entries": {
@@ -218,7 +218,7 @@
     "src/pages/NotFound.tsx": "24436faceb18d6e9e14606c3cabe928e07b3f0c3c41261d4b76b8ca39679c4b7",
     "vite.config.ts": "b4bcd08daf4d511e4e10c9c5e93705bce9f79fe48a93965db372086d2716ef05",
     "src/components/water-container/engine/scenery.ts": "fcd19a048b88fb0378e7fec8263de69732ddc703a0af1066e2024c7d841ed138",
-    "src/components/AmbientAudio.tsx": "38f810aed9597d236d7a51cb835fe67bc692e5ac66fa8f2bbd2a80234c503f49"
+    "src/components/AmbientAudio.tsx": "2b2522030c8da85510a308b3e216077bee459ba9136a9d0de18a6405a7bcfd64"
   },
   "source": {
     "AGENTS.md": "indexed",
@@ -259,5 +259,5 @@
     "src/components/water-container/engine/scenery.ts": "indexed",
     "src/components/AmbientAudio.tsx": "indexed"
   },
-  "updatedAt": "2026-12-11T16:29:06.147Z"
+  "updatedAt": "2026-12-11T16:43:09.624Z"
 }
