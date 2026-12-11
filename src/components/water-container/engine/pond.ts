@@ -413,6 +413,14 @@ export function createPond(params: PondParams): PondHandle | null {
   let hoverGlow = 0
   let lastDropX = Number.NaN
   let lastDropY = Number.NaN
+  /**
+   * 最近一次 touch 事件的时间戳，用于和兼容 pointer 事件去重。
+   *
+   * 定义在指针状态区而不是触摸 handler 旁边：`onPointerMove` 会读它，
+   * 放在后面会触发 const/let 的 TDZ 错误。
+   */
+  let lastTouchAt = 0
+  const TOUCH_DEDUPE_MS = 24
 
   /**
    * 容器坐标（CSS px）→ 归一化 → 高度场丢一颗水滴。
@@ -432,8 +440,19 @@ export function createPond(params: PondParams): PondHandle | null {
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
   }
 
-  function onPointerMove(event: PointerEvent): void {
-    const { x, y } = localPoint(event)
+  /** 触摸点 → 容器坐标。触摸事件没有 clientX，坐标在 touches/changedTouches 里 */
+  function touchPoint(touch: Touch): { x: number; y: number } {
+    const rect = root.getBoundingClientRect()
+    return { x: touch.clientX - rect.left, y: touch.clientY - rect.top }
+  }
+
+  /**
+   * 把「指针拖过一段路径」这件事实现在一处，pointer 与 touch 两条入口都调它。
+   *
+   * 分开写会导致两条通路的丢水花密度/强度不一致（这也是移动端看起来「没反应」
+   * 之外常见的第二个坑）。
+   */
+  function dragTo(x: number, y: number): void {
     pointerInside = x >= 0 && y >= 0 && x <= size.width && y <= size.height
     hoverX = x
     hoverY = y
@@ -465,14 +484,71 @@ export function createPond(params: PondParams): PondHandle | null {
     lastDropY = y
   }
 
-  function onPointerDown(event: PointerEvent): void {
-    const { x, y } = localPoint(event)
+  /** 落点：点中鱼就让它窜开，否则丢一颗明显的水滴 */
+  function pressAt(x: number, y: number): void {
     if (x < 0 || y < 0 || x > size.width || y > size.height) return
     // 点鱼儿：它会沿当前朝向窜出一个身位。这一步要**在**丢水花之前做，
     // 因为命中鱼时水花要小一号，不然「点了鱼」和「点了水面」的反馈完全一样，
     // 用户不知道点中了没有。
     const hitFish = flock.tap(x, y)
     splash(x, y, hitFish ? config.ripple.tapStrength * 0.5 : config.ripple.tapStrength, hitFish ? 1.1 : 1.7)
+  }
+
+  function onPointerMove(event: PointerEvent): void {
+    // 触摸设备会同时派发 touch 与兼容 pointer 事件；touch 那一路已处理过就别重复丢水花
+    if (event.pointerType === 'touch' && performance.now() - lastTouchAt < TOUCH_DEDUPE_MS) return
+    const { x, y } = localPoint(event)
+    dragTo(x, y)
+  }
+
+  function onPointerDown(event: PointerEvent): void {
+    if (event.pointerType === 'touch' && performance.now() - lastTouchAt < TOUCH_DEDUPE_MS) return
+    const { x, y } = localPoint(event)
+    pressAt(x, y)
+  }
+
+  /**
+   * 触摸输入。
+   *
+   * 为什么必须单独一套：引擎原本只听 pointer 事件，而**合成 touch 事件并不会
+   * 派发 pointer 事件**（实测 Chrome 里 `touchstart/touchmove` 只触发 touch 系列）。
+   * 于是移动端上划水面完全没反应。
+   *
+   * 去重：真实触摸设备上，浏览器通常**两者都派发**（touch + 兼容 pointer），
+   * 两条通路都处理会让一次划动丢双倍水花。用时间戳去重 —— 同一帧内先到的那条赢。
+   * （`lastTouchAt` / `TOUCH_DEDUPE_MS` 声明在指针状态区，见上面。）
+   */
+
+  function onTouchStart(event: TouchEvent): void {
+    const touch = event.changedTouches[0]
+    if (!touch) return
+    lastTouchAt = performance.now()
+    const { x, y } = touchPoint(touch)
+    // 触摸是从「接触」开始的一次全新手势：先清掉上一段的轨迹锚点，
+    // 否则首帧会从上次抬手的旧位置拉一条线过来
+    lastDropX = Number.NaN
+    lastDropY = Number.NaN
+    pressAt(x, y)
+    dragTo(x, y)
+  }
+
+  function onTouchMove(event: TouchEvent): void {
+    const touch = event.changedTouches[0]
+    if (!touch) return
+    lastTouchAt = performance.now()
+    const { x, y } = touchPoint(touch)
+    dragTo(x, y)
+    // live 模式下水面既是内容又是交互区：不阻止默认行为，手指一划就变成滚页面，
+    // 水波还没画出来就被滚走了。fallback 要留竖向滚动（见 CSS 的 touch-action）。
+    if (mode === 'live' && event.cancelable) event.preventDefault()
+  }
+
+  function onTouchEnd(): void {
+    // 抬手不是「离开容器」：只是这一次划动结束。
+    // 光斑要留着（桌面端 pointerleave 才代表真的移出去了），所以这里只清轨迹锚点。
+    lastDropX = Number.NaN
+    lastDropY = Number.NaN
+    lastTouchAt = performance.now()
   }
 
   function onPointerLeave(): void {
@@ -516,6 +592,12 @@ export function createPond(params: PondParams): PondHandle | null {
   root.addEventListener('pointerdown', onPointerDown, { passive: true })
   root.addEventListener('pointerleave', onPointerLeave)
   root.addEventListener('pointercancel', onPointerLeave)
+  // 触摸必须单独挂：合成 touch 事件不会派发 pointer（见 onTouchStart 的说明）。
+  // touchmove **不能** passive —— 它在 live 模式下要 preventDefault 阻止滚页。
+  root.addEventListener('touchstart', onTouchStart, { passive: true })
+  root.addEventListener('touchmove', onTouchMove, { passive: false })
+  root.addEventListener('touchend', onTouchEnd, { passive: true })
+  root.addEventListener('touchcancel', onTouchEnd, { passive: true })
 
   // ---------- 可见性：离屏 / 切后台就停 rAF ----------
   let visible = document.visibilityState !== 'hidden'
@@ -856,6 +938,10 @@ export function createPond(params: PondParams): PondHandle | null {
       root.removeEventListener('pointerdown', onPointerDown)
       root.removeEventListener('pointerleave', onPointerLeave)
       root.removeEventListener('pointercancel', onPointerLeave)
+      root.removeEventListener('touchstart', onTouchStart)
+      root.removeEventListener('touchmove', onTouchMove)
+      root.removeEventListener('touchend', onTouchEnd)
+      root.removeEventListener('touchcancel', onTouchEnd)
       document.removeEventListener('visibilitychange', onVisibility)
       sceneCanvas?.removeEventListener('paint', onPaint)
       painter?.dispose()

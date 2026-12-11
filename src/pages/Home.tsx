@@ -15,9 +15,9 @@ export default function Home({
       </h1>
       <div className='home-pond__inner'>
         <h2>
-          本项目由 【b-code Agent + Deepseek-v4.1-flash】 完成
+          本作品由 b-code Agent & Deepseek-v4.1-flash 完成，参考项目
           <div>
-            参考项目
+            
             <a
               target='_blank'
               href='https://html-in-canvas.dev/demos/wishing-pond'
@@ -27,7 +27,7 @@ export default function Home({
           </div>
         </h2>
         <p>
-          鼠标划过或点击水面会激起涟漪；鱼会躲开指针。文字可以选中，链接可以点。
+          点击划过或点击水面会激起涟漪；鱼会躲开鼠标，可以投喂饲料
         </p>
         <div>
           <button

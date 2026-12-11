@@ -172,6 +172,25 @@ next[i] = (left + right + up + down) / 2 - prev[i]   // 再乘阻尼
 
 长边固定 200 格：一帧两次 step 实测 0.11ms，滚轮/触摸连划也不会掉帧。
 
+### 触摸输入
+
+引擎原本只听 `pointermove/pointerdown`，但**合成 `touchstart/touchmove` 并不会派发
+pointer 事件**（实测 Chrome 里只触发 touch 系列），于是移动端上划水面完全没反应。
+现在两条入口都接，并且走同一份 `dragTo()` / `pressAt()`：
+
+- `touchstart` → `pressAt()` + `dragTo()`（接触即落点，同时建立轨迹锚点）
+- `touchmove` → `dragTo()`，并在 live 模式下 `preventDefault()` 阻止滚页
+- `touchend/touchcancel` → 只清轨迹锚点，**不**当作离开容器（光斑要留着）
+
+`touchmove` 必须注册成 `{ passive: false }`，否则 `preventDefault()` 无效、
+手指一划就变成滚页面。live 的 `touch-action: none` 与它是双保险；
+fallback 保持 `pan-y`，内容比容器高时还能竖着滚。
+
+**去重**：真实触摸设备上浏览器通常同时派发 touch 与兼容 pointer（`pointerType`
+为 `'touch'`），两条通路都处理会让一次划动丢双倍水花。用时间戳去重
+（`TOUCH_DEDUPE_MS = 24`）：touch 先到时，紧随其后的 pointer 直接忽略。
+实测双通路 19 次水滴、纯 touch 也是 19 次，没有翻倍。
+
 ### 鱼（需求 4）
 
 位置和朝向在 CPU 上算，身体用 2D canvas 画成一张透明图层当纹理喂给水面 shader，于是
