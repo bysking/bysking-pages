@@ -24,6 +24,7 @@ varying vec2 vUv;
 uniform sampler2D uScene;
 uniform sampler2D uKoi;
 uniform sampler2D uHeight;
+uniform sampler2D uDecor;
 
 uniform vec2  uTexel;      // 1 / 高度场尺寸
 uniform float uTime;
@@ -105,6 +106,11 @@ void main() {
   // ---- 鱼 ----
   // koi 层用 alpha 表示覆盖、rgb 表示鱼身颜色（见 fish.ts 的绘制约定）。
   vec4 koi = texture2D(uKoi, clamp(ruv + off * 1.6, vec2(0.0), vec2(1.0)));
+  // ---- 景物（月亮 / 萤火虫 / 荷叶）----
+  // decor 层同样 alpha = 覆盖。它压在鱼**之上**：荷叶浮在水面，月亮是最远的背景，
+  // 但都用同一张层（见 scenery.ts 的绘制顺序）。
+  // 折射偏移给得比鱼小：荷叶是大块色块，偏得多了边缘会出现彩边。
+  vec4 decor = texture2D(uDecor, clamp(ruv + off * 0.8, vec2(0.0), vec2(1.0)));
 
   vec3 col;
   if (uUseScene > 0.5) {
@@ -121,10 +127,22 @@ void main() {
     col *= 1.0 - shadow * 0.34;
     col = mix(col, koi.rgb, koi.a * 0.92);
 
+    // 荷叶/月亮也投一点影子下去，让它们看起来是浮在水面上而不是印在屏幕上
+    float dshadow = texture2D(uDecor, clamp(ruv + vec2(-0.008, 0.014), vec2(0.0), vec2(1.0))).a;
+    col *= 1.0 - dshadow * 0.18;
+
     // 水体染色：越靠下越深，白天只是淡淡一层
     float depth = smoothstep(0.0, 1.0, uv.y);
     vec3 tint = uWaterTint * (0.10 + 0.30 * depth) * uTint;
     col = col * (1.0 - tint) + tint * (0.35 + 0.65 * col);
+
+    // 景物压在鱼和水色之上，并且**加色**而不是覆盖。
+    //
+    // 用 mix 覆盖会有两个问题：月亮是柔和的渐变圆盘，中心 alpha 高、边缘低，
+    // mix 之后月亮会变成「被水体染色吃掉一半」的暗团；荷叶 كذلك会被染成脏绿。
+    // 这些元素本质都是「发光体/亮面」，加色才符合物理（也不会被 tint 压暗）。
+    // decor.a 仍然参与加权，所以半透明边缘不会硬切。
+    col += decor.rgb * decor.a * 0.9;
 
     // 四周压暗：看起来像池壁，也避免水色在容器边框上被硬切
     float vig = smoothstep(1.18, 0.25, length((uv - 0.5) * vec2(uAspect, 1.0)));
@@ -136,6 +154,9 @@ void main() {
     // 鱼在这里只能是「浮在水面的亮色块」（和 src/fx/layers/fish.ts 一样），
     // 不做暗影也不做水体染色 —— 任何底色都会把正文洗掉。
     col = light * (1.0 - koi.a * 0.45) + koi.rgb * koi.a;
+    // 景物同样只能加光。月亮/荷叶是暖色亮块，在 screen 下正好只提亮不压暗，
+    // 所以这里不需要像 live 分支那样考虑「别盖住正文」。
+    col += decor.rgb * decor.a * 0.75;
   }
 
   gl_FragColor = vec4(col, 1.0);

@@ -35,17 +35,20 @@ import {
   uploadTexture,
 } from './gl'
 import { RippleField, rippleGridSize } from './ripples'
+import { PondScenery } from './scenery'
 import { WATER_FRAGMENT } from './water-shader'
 
-/** 画布类纹理的单元分配：改这里也要改下面三行 uniform1i */
+/** 画布类纹理的单元分配：改这里也要改下面四行 uniform1i */
 const UNIT_SCENE = 0
 const UNIT_KOI = 1
 const UNIT_HEIGHT = 2
+const UNIT_DECOR = 3
 
 const UNIFORM_NAMES = [
   'uScene',
   'uKoi',
   'uHeight',
+  'uDecor',
   'uTexel',
   'uTime',
   'uAspect',
@@ -114,6 +117,7 @@ export interface PondHandle {
     fishes: () => readonly { x: number; y: number }[]
     foods: () => readonly FishFood[]
     koiCanvas: HTMLCanvasElement
+    decorCanvas: HTMLCanvasElement
   }
 }
 
@@ -130,6 +134,7 @@ interface GlResources {
   texScene: WebGLTexture
   texKoi: WebGLTexture
   texHeight: WebGLTexture
+  texDecor: WebGLTexture
 }
 
 export function createPond(params: PondParams): PondHandle | null {
@@ -183,12 +188,14 @@ export function createPond(params: PondParams): PondHandle | null {
       texScene: createTexture(gl, UNIT_SCENE),
       texKoi: createTexture(gl, UNIT_KOI),
       texHeight: createTexture(gl, UNIT_HEIGHT),
+      texDecor: createTexture(gl, UNIT_DECOR),
     }
     gl.useProgram(program)
     gl.uniform1i(uniforms.uScene, UNIT_SCENE)
     gl.uniform1i(uniforms.uKoi, UNIT_KOI)
     gl.uniform1i(uniforms.uHeight, UNIT_HEIGHT)
-    // 两张「画布类」纹理都要翻 Y：WebGL 贴图的 (0,0) 在左下角，而 canvas 的第 0 行
+    gl.uniform1i(uniforms.uDecor, UNIT_DECOR)
+    // 三张「画布类」纹理都要翻 Y：WebGL 贴图的 (0,0) 在左下角，而 canvas 的第 0 行
     // 在顶部。高度场的第 0 行同样是容器顶部，一起翻过来，采样代码就能统一写 vUv。
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)
     // 高度场宽度不保证是 4 的倍数，默认的 4 字节对齐会把每一行错开
@@ -198,7 +205,7 @@ export function createPond(params: PondParams): PondHandle | null {
     console.warn('[water-container] 水面着色器初始化失败，已降级', error)
     return null
   }
-  const { program, uniforms, bindQuad, texScene, texKoi, texHeight } = res
+  const { program, uniforms, bindQuad, texScene, texKoi, texHeight, texDecor } = res
 
   let disposed = false
   let raf = 0
@@ -275,6 +282,17 @@ export function createPond(params: PondParams): PondHandle | null {
   /** 每条鱼下一次扰动水面的倒计时，和 flock 的成员一一对应 */
   let fishTimers: number[] = []
 
+  // ---------- 景物（月亮 / 萤火虫 / 荷叶）----------
+  /**
+   * 单独一张 canvas，最后合成时压在鱼之上。
+   *
+   * 为什么不并进 koiCanvas：画在鱼之后会让荷叶盖住鱼，而鱼应该在水里游、
+   * 荷叶浮在水面（在上）。分层后顺序就由 shader 里的合成顺序决定，能精确控制。
+   */
+  const decorCanvas = document.createElement('canvas')
+  const decorCtx = decorCanvas.getContext('2d')
+  const scenery = new PondScenery()
+
   // ---------- 饲料 ----------
   /**
    * 池子里的饲料。鱼群通过 setFoods 拿到的就是这个数组的引用，
@@ -350,6 +368,11 @@ export function createPond(params: PondParams): PondHandle | null {
     // 上传成纹理，乘 dpr 等于每帧多传 4 倍数据。
     koiCanvas.width = width
     koiCanvas.height = height
+
+    // 景物层同样按 CSS px：月亮/荷叶是大块柔和的形状，dpr 提升看不出来
+    decorCanvas.width = width
+    decorCanvas.height = height
+    scenery.resize(width, height)
 
     const grid = rippleGridSize(width, height, config.ripple.resolution)
     if (grid.w !== field.width || grid.h !== field.height) {
@@ -547,6 +570,13 @@ export function createPond(params: PondParams): PondHandle | null {
     flock.draw(koiCtx, time)
     if (foods.length > 0) flock.drawFood(koiCtx, foods, time)
 
+    // 景物层每帧整张重画：萤火虫在漂、月亮在呼吸、荷叶在起伏
+    if (decorCtx) {
+      decorCtx.setTransform(1, 0, 0, 1, 0, 0)
+      decorCtx.clearRect(0, 0, decorCanvas.width, decorCanvas.height)
+      scenery.draw(decorCtx, time)
+    }
+
     if (reducedMotion) return
     // 鱼自己也会推开一点水：一个合格的池子不该只在人碰它时才动
     const heads = flock.heads
@@ -688,6 +718,7 @@ export function createPond(params: PondParams): PondHandle | null {
       sceneDirty = false
     }
     uploadTexture(gl, UNIT_KOI, texKoi, koiCanvas)
+    uploadTexture(gl, UNIT_DECOR, texDecor, decorCanvas)
     uploadHeight()
 
     gl.viewport(0, 0, waterCanvas.width, waterCanvas.height)
@@ -811,6 +842,7 @@ export function createPond(params: PondParams): PondHandle | null {
           fishes: () => flock.heads,
           foods: () => foods,
           koiCanvas,
+          decorCanvas,
         }
       : undefined,
     dispose() {
@@ -831,6 +863,7 @@ export function createPond(params: PondParams): PondHandle | null {
       gl.deleteTexture(texScene)
       gl.deleteTexture(texKoi)
       gl.deleteTexture(texHeight)
+      gl.deleteTexture(texDecor)
       gl.deleteProgram(program)
       // 这里刻意**不**调 WEBGL_lose_context：canvas 是 React 渲染的元素，会被下一轮
       // effect 复用，而丢掉的上下文没法在同一块 canvas 上再拿回来（getContext 返回
