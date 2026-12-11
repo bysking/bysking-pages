@@ -1,17 +1,29 @@
+import { useRef } from 'react';
 import { Link, Route, Routes } from 'react-router';
 import About from './pages/About.tsx';
 import Home from './pages/Home.tsx';
 import NotFound from './pages/NotFound.tsx';
 import Nav from './components/Nav.tsx';
-import WaterContainer from './components/water-container/WaterContainer.tsx';
+import WaterContainer, {
+  type WaterContainerHandle,
+} from './components/water-container/WaterContainer.tsx';
 
 // 提到模块作用域：组件渲染期间调 new Date() 会被 React Compiler 判为 impure
 const YEAR = new Date().getFullYear();
 
 export default function App() {
+  // 整页只有一个池子，句柄放在这里，页面里的「投放鱼食」按钮通过 props 拿到它
+  const pondRef = useRef<WaterContainerHandle | null>(null);
+
   return (
     <div>
-      <WaterContainer mode={'auto'} height={"100vh"} radius={16} ambient={false} config={{
+      <WaterContainer
+        mode={'auto'}
+        height={"100vh"}
+        radius={16}
+        ambient={false}
+        apiRef={pondRef}
+        config={{
         ripple: {
             // /** 阻尼 0.8~0.999：越大波纹活得越久、扩散越远 */
             damping: 0.96,
@@ -57,7 +69,7 @@ export default function App() {
 
           <main className='site-main'>
             <Routes>
-              <Route path='/' element={<Home />} />
+              <Route path='/' element={<Home pondRef={pondRef} />} />
               <Route path='/about' element={<About />} />
               {/* 404 兜底：必须放在最后，否则会吞掉后面的路由 */}
               <Route path='*' element={<NotFound />} />
@@ -66,13 +78,6 @@ export default function App() {
 
           <footer className='site-footer'>
             <span>© {YEAR} bysking</span>
-            <a
-              href='https://github.com/bysking'
-              target='_blank'
-              rel='noreferrer'
-            >
-              GitHub
-            </a>
           </footer>
         </div>
       </WaterContainer>

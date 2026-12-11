@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "excludeDirs": [
+    "node_modules",
+    "vendor",
+    "dist",
+    "build",
+    "target",
+    ".next",
+    "coverage",
+    "tmp",
+    "uploads",
+    "backup",
+    "backups",
+    "artifacts",
+    ".output",
+    "__pycache__",
+    ".venv",
+    "venv",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".tox",
+    ".nox",
+    "htmlcov",
+    ".git",
+    ".codebase_store"
+  ],
+  "chunkTokens": 7000,
+  "scopeRules": [
+    {
+      "action": "exclude",
+      "pattern": "**/*.lock",
+      "reason": "锁文件是生成产物，无系统语义"
+    },
+    {
+      "action": "exclude",
+      "pattern": "**/*.png",
+      "reason": "图片是二进制资产，索引无法承载语义"
+    },
+    {
+      "action": "exclude",
+      "pattern": "**/*.jpg",
+      "reason": "图片是二进制资产，索引无法承载语义"
+    },
+    {
+      "action": "observe",
+      "pattern": "**/*.json",
+      "reason": "配置与数据文件只观察变化，不逐个写 Entry"
+    },
+    {
+      "action": "observe",
+      "pattern": "**/*.md",
+      "reason": "文档正文由人工维护，只观察字节变化"
+    }
+  ]
+}

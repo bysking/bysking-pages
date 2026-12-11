@@ -1,0 +1,249 @@
+{
+  "version": 2,
+  "stamps": {
+    "AGENTS.md": {
+      "sha": "0157e80db96f5590059f91e3da7665d6f052a51b6cf1f98727630738349d5960",
+      "size": 1635,
+      "mtimeMs": 1796997182982.8574
+    },
+    ".github/workflows/deploy.yml": {
+      "sha": "0577f5ebba9fb287d4048cc5cb4240f57ef95880c7f7f043c71b87b7194c98f7",
+      "size": 2112,
+      "mtimeMs": 1795771341458.5615
+    },
+    ".gitignore": {
+      "sha": "0333a2b69adfed03d1d36096b06b76e021e0fcc6df99e0296700a6ed7731c01c",
+      "size": 304,
+      "mtimeMs": 1796997182983.6492
+    },
+    ".oxlintrc.json": {
+      "sha": "b4d344818a1e1bf43997e4744a9153c8eef770c98b58229cd86363dabb85ded4",
+      "size": 245,
+      "mtimeMs": 1795767961295.6072
+    },
+    "LICENSE": {
+      "sha": "a6da67f3c93533c53a0212435fc939b5710ae2b614f6e5314bb1eef0c2512e60",
+      "size": 1064,
+      "mtimeMs": 1795767391026.1035
+    },
+    "dev/water-container-preview.html": {
+      "sha": "bebf21c80a437118d839895c0b00eb75b6807f5e0cc4d162d49468b133b3e08c",
+      "size": 2497,
+      "mtimeMs": 1796867387228.1196
+    },
+    "dev/water-container-preview.tsx": {
+      "sha": "937b848e11d56af453e47ff6fe6d0565b3ca95fa6e8c7e4280be983c46be8f60",
+      "size": 6209,
+      "mtimeMs": 1796867380638.0222
+    },
+    "index.html": {
+      "sha": "e73edbb6d085b39a66cbff54eb2816854e47b5b0274ca07967c442cd87c1f28d",
+      "size": 437,
+      "mtimeMs": 1795767897872.9329
+    },
+    "package.json": {
+      "sha": "4a3be11f195743240f20b86eed329baea096985ce401a933ff83e7f01435ee28",
+      "size": 732,
+      "mtimeMs": 1795772130628.8174
+    },
+    "pnpm-lock.yaml": {
+      "sha": "c00c1ce3229c1aa9b623108adbb2b9c4bf25c1a956898fe10bbf7491c8ec7061",
+      "size": 42183,
+      "mtimeMs": 1795772130593.2988
+    },
+    "pnpm-workspace.yaml": {
+      "sha": "479c0cfd17cf82b92d89051976f13c429f5081e2bff4c94a408e65c61f03230f",
+      "size": 691,
+      "mtimeMs": 1795768761374.36
+    },
+    "public/favicon.svg": {
+      "sha": "ed47c0290db9438e76cf86ba6d908a0e48e66b819192a24b2b6759f8815d5816",
+      "size": 297,
+      "mtimeMs": 1795767935884.9026
+    },
+    "scripts/spa-fallback.mjs": {
+      "sha": "ef1b2a0c6616b88493f186f58feb58adf3b5f8e14d1846fbd8f4ab8adccc09b2",
+      "size": 792,
+      "mtimeMs": 1795767946888.84
+    },
+    "src/App.tsx": {
+      "sha": "e0d9abb5a0f1e32cebff191a60b934255b79067b4d58a8bfb8e3b39b018fe5c8",
+      "size": 3298,
+      "mtimeMs": 1796998206700.0178
+    },
+    "src/components/Nav.tsx": {
+      "sha": "4615c9f9faa4f5686b2cece48201010f66496f7fc4f0874cb84eba949eed0a45",
+      "size": 501,
+      "mtimeMs": 1795767927318.512
+    },
+    "src/components/water-container/WaterContainer.tsx": {
+      "sha": "68a316ac16dfa5a469ba1340257e621776f84a5b641efb55fe9d0914a4a0cfa1",
+      "size": 9958,
+      "mtimeMs": 1796998165909.3477
+    },
+    "src/components/water-container/engine/config.ts": {
+      "sha": "bd95e4b1f3d16de82610723232955cec06c958b61c8786b6a1df2c320af0a441",
+      "size": 7426,
+      "mtimeMs": 1796867185422.2112
+    },
+    "src/components/water-container/engine/fish.ts": {
+      "sha": "93ad45f7f7fd27c78ed2e08354b7e5bb7bbfaebe8d761eac9aed8dbce4d5cff2",
+      "size": 36062,
+      "mtimeMs": 1797002282990.821
+    },
+    "src/components/water-container/engine/gl.ts": {
+      "sha": "8a663dfc7329325790c47907fe3761e7d94a9391ce72f1b7eb3465e719060e77",
+      "size": 5178,
+      "mtimeMs": 1796816410308.1313
+    },
+    "src/components/water-container/engine/html-in-canvas.ts": {
+      "sha": "e22a12c9f922a36619e8e3eb806379c77f6539357436c3d0dc23889c2dcab7fe",
+      "size": 5429,
+      "mtimeMs": 1796816952205.404
+    },
+    "src/components/water-container/engine/pond.ts": {
+      "sha": "33c29cc62e5d75770d2f5bf95842af51117270816604736e5ec3e8383c007f31",
+      "size": 31537,
+      "mtimeMs": 1797002110609.542
+    },
+    "src/components/water-container/engine/ripples.ts": {
+      "sha": "95fc5200e54d2ef592769b68d182b77e736b3a8a5b0539d1dfdab419ac02144e",
+      "size": 4444,
+      "mtimeMs": 1796816775995.3438
+    },
+    "src/components/water-container/engine/water-shader.ts": {
+      "sha": "8401eb37ba252c7357766b9e304db35fffcf559bbe5411f294172b0c5f836cae",
+      "size": 6533,
+      "mtimeMs": 1796864896020.3145
+    },
+    "src/components/water-container/water-container.css": {
+      "sha": "1cb7bf6409b90a1ba98e97a6e1e3052125ad6f0358cea021e6f7b5c5137f0cce",
+      "size": 3917,
+      "mtimeMs": 1796818103417.6292
+    },
+    "src/components/water-container/water-container.md": {
+      "sha": "79b2c6fdea260832af73745e51a3cbeb90c64b84fad9b22e513f82e2effac3b5",
+      "size": 10754,
+      "mtimeMs": 1796867599739.9368
+    },
+    "src/index.css": {
+      "sha": "5d22ba39ff9ec66b57534d7de4d8354cef488a6aabe160eb1b7ca88786dd13f7",
+      "size": 4324,
+      "mtimeMs": 1796998217712.791
+    },
+    "src/lib/math.ts": {
+      "sha": "a1b474ee1394ca91afb89ce8c5d28fccbc5579864d40c46ce7e706ba9ae00829",
+      "size": 1230,
+      "mtimeMs": 1796816374609.679
+    },
+    "src/main.tsx": {
+      "sha": "5e452190a4cdd141d4272c0663f461f055c7b9eb67b88e1372486ac6d62b3330",
+      "size": 851,
+      "mtimeMs": 1795771330066.8035
+    },
+    "src/pages/About.tsx": {
+      "sha": "766177261499fd93076fe69ce45ae8695916e53cc2551fa3e552bc7f495c7d9b",
+      "size": 452,
+      "mtimeMs": 1795767930381.395
+    },
+    "src/pages/Home.tsx": {
+      "sha": "e74b74e51466c4f7616702604efeb017f61334b5d36b41c5702d3ec2da55b6fc",
+      "size": 1593,
+      "mtimeMs": 1796998189253.6367
+    },
+    "src/pages/NotFound.tsx": {
+      "sha": "cd43dad56250029d5f5419ef17b806fca16990a8bac764325d9a3722a0d925ed",
+      "size": 299,
+      "mtimeMs": 1795767932230.8494
+    },
+    "tsconfig.app.json": {
+      "sha": "586d8a0d4c0369a841a9742bf0a8374accb854fe1f0733b10ed94108b6e642b4",
+      "size": 691,
+      "mtimeMs": 1795767883706.5376
+    },
+    "tsconfig.json": {
+      "sha": "770b4140bbb581e2dfd9ea9946ffc9c75a1d86ba7d2db5f77c83e37cbdf9d808",
+      "size": 119,
+      "mtimeMs": 1795767881812.418
+    },
+    "tsconfig.node.json": {
+      "sha": "7323beeab310c1fc18e8481cbcfa27457f2c1a81533f80fb8e71ffbc56898927",
+      "size": 578,
+      "mtimeMs": 1795767884934.2258
+    },
+    "vite.config.ts": {
+      "sha": "4ebb1e807a211b4d145503b7a7e54debc99e00718c7d40eaa2b55e8a4cf67fe8",
+      "size": 1119,
+      "mtimeMs": 1795771328746.0667
+    }
+  },
+  "entries": {
+    ".github/workflows/deploy.yml": "0447b1b9fb55e0445b7680b1c30a0738bb9bf7307d62da36928e16036d7e4b78",
+    ".gitignore": "49f8aa4f3d9a531e0c5b6c0b3384f26c99988f87feac9c1fb73c975b2ce8b48a",
+    "AGENTS.md": "249a33cf133441f21f66056987a0d3d2bd646bd9059f4e0c0e1f01f74cb0326a",
+    "LICENSE": "838f6a8a8a5909ef4ca1a46021b75737845c3f1d2f12444e2ba52551381d95de",
+    "dev/water-container-preview.html": "b8256166492037bd115ef349cb0774e077c9bd84ad36b88928b38161228631bd",
+    "dev/water-container-preview.tsx": "b5f2c27478e362fea6e308b472eec1bcd37238746130a96e49a3f2cf083c534b",
+    "index.html": "c70f279f88a6f4698cc34b37de7d7df2f6859f6bb796f167a5b5ce350ec31066",
+    "pnpm-lock.yaml": "d5e53df79a38af00cb95246a1174e41efa202ce5cb8a970419e29a737a8966bc",
+    "pnpm-workspace.yaml": "a810bcd9937d5e314cce7c17488364919e9046006127499301bef9a025ac7a93",
+    "public/favicon.svg": "973dc5878236db4a931ff1c46530f3dedf0a297636152014ce3831d0f7ae68c2",
+    "scripts/spa-fallback.mjs": "81a380bb63670175bd64acb75e6f37add00b1cce4d3740ed31107741727b905b",
+    "src/App.tsx": "5e78016cfc9b5be0f49eb3599d18a762c428dac817b0df8df50a93c907d4d577",
+    "src/components/Nav.tsx": "99d93d88b0091dbc055236ed8d6664c684e7e56008bd566d28cd8a3db436707b",
+    "src/components/water-container/WaterContainer.tsx": "acb65e416a42bbdf8fce781ec75b8ff5381532b8f95932a82afd91fda348cb09",
+    "src/components/water-container/engine/config.ts": "24405f78dfed1fbcf94796594930c8dc81456bd2f2e146b3b67b6c0bfc85abc2",
+    "src/components/water-container/engine/fish.ts": "94f1c0a1d08910209f36f152b764fef80cad299ef959bd1cff4270c0e8dbfea0",
+    "src/components/water-container/engine/gl.ts": "fdeaac58cbdf52bdf132360a95e9c529a2bb79c878356e3135005e5527c32402",
+    "src/components/water-container/engine/html-in-canvas.ts": "347836f53d3d9e1ca9176d8b95ab1c5d9486e04c02cba10a3328ffa23ea5c5ff",
+    "src/components/water-container/engine/pond.ts": "6f268d04261ce89d36f55ac9301e5d6edae975a3ff88757c54460035d2d8cc21",
+    "src/components/water-container/engine/ripples.ts": "c02b20f6bd8c2721d97bc7c58321a86978122582f4d1a1515b5b8ebe9df8280b",
+    "src/components/water-container/engine/water-shader.ts": "2b5d0d5f41085c2e7ae9e5155a97456dde48a580285ae03020db2fd08afb6dd0",
+    "src/components/water-container/water-container.css": "37437b8b59a1638b06b1578848d382bd7fd946db6727c05735f25b1d66c88726",
+    "src/index.css": "0de68e7167bb0bb4e1c21bc86db7f7e3ab1be6540e73625be93e73ad73165db3",
+    "src/lib/math.ts": "28733df2f46d6f0f77a6d8e988fc8e16c0f63ce1191b653b0dc5febe4b50b306",
+    "src/main.tsx": "02094d4d05033ff5ad2b97b8e78131ec93baa321136acd09271a0d8bd3b935ea",
+    "src/pages/About.tsx": "87417225fe5dcc5ebe4ea3ae9e61cd873971abf8f5c423cbe7fd9e983d1f689b",
+    "src/pages/Home.tsx": "aa3af4211735475e5e39936974a5c4c7c405752a22827967101870bb40dd1fb6",
+    "src/pages/NotFound.tsx": "24436faceb18d6e9e14606c3cabe928e07b3f0c3c41261d4b76b8ca39679c4b7",
+    "vite.config.ts": "b4bcd08daf4d511e4e10c9c5e93705bce9f79fe48a93965db372086d2716ef05"
+  },
+  "source": {
+    "AGENTS.md": "indexed",
+    ".github/workflows/deploy.yml": "indexed",
+    ".gitignore": "indexed",
+    ".oxlintrc.json": "observed",
+    "LICENSE": "indexed",
+    "dev/water-container-preview.html": "indexed",
+    "dev/water-container-preview.tsx": "indexed",
+    "index.html": "indexed",
+    "package.json": "observed",
+    "pnpm-lock.yaml": "indexed",
+    "pnpm-workspace.yaml": "indexed",
+    "public/favicon.svg": "indexed",
+    "scripts/spa-fallback.mjs": "indexed",
+    "src/App.tsx": "indexed",
+    "src/components/Nav.tsx": "indexed",
+    "src/components/water-container/WaterContainer.tsx": "indexed",
+    "src/components/water-container/engine/config.ts": "indexed",
+    "src/components/water-container/engine/fish.ts": "indexed",
+    "src/components/water-container/engine/gl.ts": "indexed",
+    "src/components/water-container/engine/html-in-canvas.ts": "indexed",
+    "src/components/water-container/engine/pond.ts": "indexed",
+    "src/components/water-container/engine/ripples.ts": "indexed",
+    "src/components/water-container/engine/water-shader.ts": "indexed",
+    "src/components/water-container/water-container.css": "indexed",
+    "src/components/water-container/water-container.md": "observed",
+    "src/index.css": "indexed",
+    "src/lib/math.ts": "indexed",
+    "src/main.tsx": "indexed",
+    "src/pages/About.tsx": "indexed",
+    "src/pages/Home.tsx": "indexed",
+    "src/pages/NotFound.tsx": "indexed",
+    "tsconfig.app.json": "observed",
+    "tsconfig.json": "observed",
+    "tsconfig.node.json": "observed",
+    "vite.config.ts": "indexed"
+  },
+  "updatedAt": "2026-12-11T15:19:28.593Z"
+}

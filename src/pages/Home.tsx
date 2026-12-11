@@ -1,14 +1,33 @@
-export default function Home() {
+import type { RefObject } from 'react'
+import type { WaterContainerHandle } from '../components/water-container/WaterContainer'
+
+export default function Home({
+  pondRef,
+}: {
+  /** App 里那个 WaterContainer 的命令式句柄（投喂要打到同一个池子上） */
+  pondRef: RefObject<WaterContainerHandle | null>
+}) {
   return (
     <section className='page'>
-      <h1>bysking</h1>
-      <p className='lead'>前端 / 全栈，喜欢把东西拆开看它是怎么跑起来的。</p>
-
+      <h1>hello world</h1>
       <div className='home-pond__inner'>
         <h2>一池会动的水</h2>
         <p>
           鼠标划过或点击水面会激起涟漪；鱼会躲开指针。文字可以选中，链接可以点。
         </p>
+        <div>
+          <button
+            type='button'
+            className='pond-feed'
+            onClick={() => {
+              // 一次撒 6 颗：够几条鱼同时吃，又不至于把整池变成一锅粥。
+              // 引擎侧有上限（FOOD_MAX），连点也不会堆成一片。
+              pondRef.current?.feed(6)
+            }}
+          >
+            投放鱼食
+          </button>
+        </div>
       </div>
 
       <div className='cards'>
@@ -32,5 +51,5 @@ export default function Home() {
         </a>
       </div>
     </section>
-  );
+  )
 }

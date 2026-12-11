@@ -139,6 +139,42 @@ a {
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
 }
 
+/**
+ * 「投放鱼食」按钮。
+ *
+ * 它长在 live 模式的水底内容里 —— 那份 DOM 被 drawElementImage 画成像素，
+ * 所以发光、半透明这类效果要自己画，不能指望外层有背景兜底（背景色会被
+ * 水体染色和水面光一起压住）。用半透明白描边 + 深色底就够在这个池子里显眼。
+ */
+.pond-feed {
+  /* live 模式下容器 touch-action 是 none，按钮自己要恢复成可点 */
+  touch-action: manipulation;
+  margin-top: 6px;
+  padding: 8px 18px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: #eaf6f3;
+  background: rgb(10 42 40 / 0.55);
+  border: 1px solid rgb(190 240 226 / 0.45);
+  border-radius: 999px;
+  backdrop-filter: blur(2px);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.1s ease;
+}
+
+.pond-feed:hover {
+  background: rgb(22 74 68 / 0.72);
+  border-color: rgb(190 240 226 / 0.8);
+}
+
+.pond-feed:active {
+  transform: scale(0.96);
+}
+
 .card {
   display: block;
   padding: 20px;

@@ -14,6 +14,13 @@ export interface WaterContainerHandle {
   /** 在容器坐标（CSS px）激起一圈涟漪 */
   splash(x: number, y: number, strength?: number): void
   /**
+   * 投放饲料：不传坐标就在水面随机撒一把，鱼会自己游过去吃。
+   * 返回实际投放的颗数（池子里有上限，满了会返回 0）。
+   */
+  feed(count?: number): number
+  /** 把所有鱼换到随机位置（鱼停在一个地方时用得上） */
+  respawnFish(): void
+  /**
    * 运行期热更新参数（只传要改的项）。
    * 适合「滑杆拖动实时看效果」这种场景；传 props.config 则是声明式。
    */
@@ -138,6 +145,8 @@ export default function WaterContainer({
       apiRef.current = pond
         ? {
             splash: pond.splash,
+            feed: pond.feed,
+            respawnFish: pond.respawnFish,
             setConfig: pond.setConfig,
             // 必须用 getter：写成 `config: pond.config` 会把创建那一刻的值快照下来，
             // 之后 setConfig 改了引擎内部的配置，外面读到的还是旧的（调参面板会「拖了不动」）
@@ -149,6 +158,8 @@ export default function WaterContainer({
         : // 库降级成纯内容时也把接口留出来（空实现），调用方不用到处判空
           {
             splash: () => {},
+            feed: () => 0,
+            respawnFish: () => {},
             setConfig: () => {},
             config: null,
             debug: undefined,

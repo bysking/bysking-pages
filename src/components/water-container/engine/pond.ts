@@ -24,7 +24,7 @@ import {
 
 // 引擎层对外也 re-export 一份：组件只 import pond 就够，不用同时记住 config 模块
 export type { PondMode, WaterConfig, WaterConfigInput }
-import { FishFlock } from './fish'
+import { FishFlock, type FishFood } from './fish'
 import { createDrawablePainter } from './html-in-canvas'
 import {
   FULLSCREEN_VERTEX,
@@ -66,6 +66,12 @@ const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
 /** drawElementImage 连续失败到这个次数，就认定这台浏览器其实不干活，降级 */
 const MAX_PAINT_FAILURES = 3
 
+/** 饲料在水里下沉的速度（CSS px/s）与寿命（秒） */
+const FOOD_SINK = 5
+const FOOD_LIFE = 14
+/** 一次最多同时存在的饲料数：太多鱼就吃不过来了，画面也会变成一锅粥 */
+const FOOD_MAX = 24
+
 export interface PondParams {
   /** 容器根元素：量尺寸、挂指针监听 */
   root: HTMLElement
@@ -88,6 +94,13 @@ export interface PondHandle {
   /** 在容器坐标系（CSS px）里激起一圈涟漪 */
   splash(x: number, y: number, strength?: number): void
   /**
+   * 投放饲料。不传坐标就在水面随机撒一把；返回实际投放的颗数。
+   * 鱼会自己挑最近的游过去吃。
+   */
+  feed(count?: number): number
+  /** 把鱼全部换到随机位置（位置固定的调试场景用得上） */
+  respawnFish(): void
+  /**
    * 运行期热更新参数：只传要改的项，其余沿用当前值。
    * 改分辨率/涟漪相关项会重建高度场（会清掉正在扩散的波纹）。
    */
@@ -99,6 +112,7 @@ export interface PondHandle {
   readonly debug?: {
     field: () => RippleField
     fishes: () => readonly { x: number; y: number }[]
+    foods: () => readonly FishFood[]
     koiCanvas: HTMLCanvasElement
   }
 }
@@ -261,6 +275,17 @@ export function createPond(params: PondParams): PondHandle | null {
   /** 每条鱼下一次扰动水面的倒计时，和 flock 的成员一一对应 */
   let fishTimers: number[] = []
 
+  // ---------- 饲料 ----------
+  /**
+   * 池子里的饲料。鱼群通过 setFoods 拿到的就是这个数组的引用，
+   * 所以**只能原地增删**（push / splice），不能整体重新赋值 ——
+   * 换了新数组鱼群手里还是旧的那个。
+   */
+  const foods: FishFood[] = []
+  let nextFoodId = 1
+  // 只在建引擎时接一次：foods 是原地增删的，引用不会变
+  flock.setFoods(foods)
+
   // ---------- 涟漪 ----------
   let field = new RippleField(64, 64)
 
@@ -335,6 +360,16 @@ export function createPond(params: PondParams): PondHandle | null {
 
     flock.resize(width, height)
     fishTimers = flock.heads.map(() => Math.random() * 2)
+    // 新入水的鱼带一朵小水花：位置随机之后，这一下也让「鱼是从哪来的」有个交代。
+    // 同时也把 takeSpawns 清空，避免它在 resize 之间一直堆着。
+    for (const spot of flock.takeSpawns()) {
+      field.drop(
+        spot.x / Math.max(1, width),
+        spot.y / Math.max(1, height),
+        clamp(field.width / 140, 1.4, 3),
+        8,
+      )
+    }
 
     if (sceneCanvas) {
       sceneCanvas.width = Math.round(width * size.dpr)
@@ -410,8 +445,11 @@ export function createPond(params: PondParams): PondHandle | null {
   function onPointerDown(event: PointerEvent): void {
     const { x, y } = localPoint(event)
     if (x < 0 || y < 0 || x > size.width || y > size.height) return
-    // 点击：一颗明显的水滴（半径也比划过时大）
-    splash(x, y, config.ripple.tapStrength, 1.7)
+    // 点鱼儿：它会沿当前朝向窜出一个身位。这一步要**在**丢水花之前做，
+    // 因为命中鱼时水花要小一号，不然「点了鱼」和「点了水面」的反馈完全一样，
+    // 用户不知道点中了没有。
+    const hitFish = flock.tap(x, y)
+    splash(x, y, hitFish ? config.ripple.tapStrength * 0.5 : config.ripple.tapStrength, hitFish ? 1.1 : 1.7)
   }
 
   function onPointerLeave(): void {
@@ -420,6 +458,34 @@ export function createPond(params: PondParams): PondHandle | null {
     lastDropX = Number.NaN
     lastDropY = Number.NaN
     flock.setPointer(-1e4, -1e4, false)
+  }
+
+  /**
+   * 投放饲料：在水面靠上的部分随机撒一把。
+   *
+   * 撒在上半区是刻意的 —— 饲料会慢慢下沉，鱼从下面迎上去吃，比让饲料
+   * 出现在水底（鱼得往下钻）更符合「喂食」的直觉。
+   */
+  function feed(count = 5): number {
+    if (size.width < 20 || size.height < 20) return 0
+    const room = FOOD_MAX - foods.length
+    if (room <= 0) return 0
+    const n = clamp(Math.round(count), 1, room)
+    const padX = Math.min(60, size.width * 0.12)
+    const padTop = Math.min(70, size.height * 0.16)
+    for (let i = 0; i < n; i++) {
+      const x = padX + Math.random() * Math.max(1, size.width - padX * 2)
+      const y = padTop + Math.random() * Math.max(1, size.height * 0.42)
+      foods.push({ id: nextFoodId++, x, y, life: FOOD_LIFE, seed: Math.random() * 100 })
+      // 入水那一下要有动静：一颗小水滴，比凭空出现可信
+      field.drop(
+        x / Math.max(1, size.width),
+        y / Math.max(1, size.height),
+        clamp(field.width / 110, 1.8, 4),
+        14,
+      )
+    }
+    return n
   }
 
   // 监听挂在容器根元素上：live 模式下内容在 canvas 内部，事件照样冒泡到这里
@@ -466,17 +532,27 @@ export function createPond(params: PondParams): PondHandle | null {
 
   function updateFish(dt: number, time: number): void {
     // 减少动效时鱼几乎不动，也就不躲指针（「不动」和「躲」会互相打架）
-    if (!reducedMotion) flock.update(dt, time)
+    if (!reducedMotion) {
+      updateFoods(dt)
+      flock.update(dt, time)
+      // 爆掉的鱼会散成饲料，必须在 update 之后、draw 之前处理：
+      // 鱼群那边已经把爆掉的成员移除了，这里的 heads 是本帧剩下的鱼。
+      collectBursts()
+    }
     flock.setPointer(hoverX, hoverY, pointerInside && hoverGlow > 0.05)
 
     if (!koiCtx) return
     koiCtx.setTransform(1, 0, 0, 1, 0, 0)
     koiCtx.clearRect(0, 0, koiCanvas.width, koiCanvas.height)
     flock.draw(koiCtx, time)
+    if (foods.length > 0) flock.drawFood(koiCtx, foods, time)
 
     if (reducedMotion) return
     // 鱼自己也会推开一点水：一个合格的池子不该只在人碰它时才动
     const heads = flock.heads
+    // fishTimers 与 heads 一一对应；鱼会因爆掉而减少，这里顺手对齐长度，
+    // 否则新补进来的鱼会继承别人的倒计时
+    if (fishTimers.length > heads.length) fishTimers.length = heads.length
     for (let i = 0; i < heads.length; i++) {
       fishTimers[i] = (fishTimers[i] ?? 0) - dt
       if (fishTimers[i] > 0) continue
@@ -488,6 +564,80 @@ export function createPond(params: PondParams): PondHandle | null {
         2.2,
         3,
       )
+    }
+  }
+
+  /**
+   * 处理本帧爆掉的鱼：在原地撒一把饲料 + 一朵明显的水花。
+   *
+   * 鱼爆掉不是凭空消失：它变回饲料，于是池子里的食物变多、其他鱼会过来吃 ——
+   * 形成「长大 → 爆掉 → 喂饱别的鱼」的循环，而不是单向前进的死路。
+   */
+  function collectBursts(): void {
+    const bursts = flock.takeBursts()
+    if (bursts.length === 0) return
+    for (const burst of bursts) {
+      // 大水花：体长越大炸得越开，这是爆掉时唯一能看见的物理反馈
+      field.drop(
+        burst.x / Math.max(1, size.width),
+        burst.y / Math.max(1, size.height),
+        clamp(burst.len / 12, 4, 14),
+        clamp(burst.len * 0.5, 30, 90),
+      )
+      // 散成饲料。池子有上限，满了就少散几颗（不能因为爆掉把 FOOD_MAX 冲破）
+      const room = FOOD_MAX - foods.length
+      const n = Math.min(burst.foods, Math.max(0, room))
+      for (let i = 0; i < n; i++) {
+        // 撒在鱼身范围里，看起来是「从鱼身上炸出来的」而不是从一点冒出来
+        const spread = Math.max(14, burst.len * 0.35)
+        const a = Math.random() * Math.PI * 2
+        const r = Math.sqrt(Math.random()) * spread
+        foods.push({
+          id: nextFoodId++,
+          x: clamp(burst.x + Math.cos(a) * r, 0, size.width),
+          y: clamp(burst.y + Math.sin(a) * r, 0, size.height),
+          life: FOOD_LIFE,
+          seed: Math.random() * 100,
+        })
+      }
+    }
+  }
+
+  /**
+   * 饲料自己的生命周期：被吃掉 → 删；慢慢下沉 → 到底就停；寿命到 → 化掉。
+   *
+   * 顺序有讲究：先处理「被吃掉」再清理过期的。反过来的话，一帧内过期的饲料
+   * 被删掉后下标整体前移，会让还在追它的鱼指向另一颗 —— 所以鱼群那边改用
+   * 稳定 id 认目标（见 FishFood.id），这里删谁都安全。
+   */
+  function updateFoods(dt: number): void {
+    if (foods.length === 0) return
+
+    const eaten = flock.takeEaten()
+    if (eaten.length > 0) {
+      for (const id of eaten) {
+        const index = foods.findIndex((food) => food.id === id)
+        if (index < 0) continue
+        const food = foods[index]
+        // 吃掉的瞬间在嘴边留一朵小涟漪：这是「吃到了」唯一能看见的反馈
+        field.drop(
+          food.x / Math.max(1, size.width),
+          food.y / Math.max(1, size.height),
+          clamp(field.width / 130, 1.4, 3),
+          9,
+        )
+        foods.splice(index, 1)
+      }
+    }
+
+    // 倒着遍历：splice 不会打乱还没访问到的下标
+    for (let i = foods.length - 1; i >= 0; i--) {
+      const food = foods[i]
+      food.life -= dt
+      // 沉到池底就躺在那里等鱼来吃，不再往下走（否则会穿过池壁）
+      const floor = size.height - Math.max(18, size.height * 0.08)
+      if (food.y < floor) food.y = Math.min(floor, food.y + FOOD_SINK * dt)
+      if (food.life <= 0) foods.splice(i, 1)
     }
   }
 
@@ -635,6 +785,11 @@ export function createPond(params: PondParams): PondHandle | null {
 
   return {
     splash,
+    feed,
+    respawnFish() {
+      foods.length = 0
+      flock.respawn()
+    },
     setConfig,
     get config() {
       return config
@@ -643,6 +798,7 @@ export function createPond(params: PondParams): PondHandle | null {
       ? {
           field: () => field,
           fishes: () => flock.heads,
+          foods: () => foods,
           koiCanvas,
         }
       : undefined,
