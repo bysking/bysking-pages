@@ -1,5 +1,3 @@
-import WaterContainer from '../components/water-container/WaterContainer';
-
 export default function Home() {
   return (
     <section className='page'>
